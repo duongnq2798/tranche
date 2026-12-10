@@ -57,7 +57,7 @@ const m2_deadline = 3_000_000
 
 const stream = 100_000
 
-const reserve = 2_000_000
+const reserve = 5_000_000
 
 const ada = 1_000_000
 
@@ -139,6 +139,8 @@ fn terms() -> CampaignDatum {
       Milestone { bps: 6_000, deadline: m2_deadline },
     ],
     stream_ms: stream,
+    fee_bps: 200,
+    fee_address: key_address(fee_key),
     raised: 0,
     released: 0,
     pool: 0,
@@ -283,6 +285,7 @@ fn launch_tx(d: CampaignDatum) -> Transaction {
     reference_inputs: [settings_input(False)],
     outputs: [campaign_output(d)],
     mint: from_asset(policy, nft(), 1),
+    extra_signatories: [creator_key],
     validity_range: interval.between(0, deadline - 1),
   }
 }
@@ -394,6 +397,69 @@ test launch_fails_with_extra_token_in_campaign() fail {
       outputs: [Output { ..o, value: add(o.value, policy, shares(), 1) }],
     },
   )
+}
+
+test launch_fails_without_creator_signature() fail {
+  launch(Transaction { ..launch_tx(terms()), extra_signatories: [mallory] })
+}
+
+test launch_fails_when_creator_address_is_someone_else() fail {
+  launch(launch_tx(CampaignDatum { ..terms(), creator_address: key_address(mallory) }))
+}
+
+test launch_fails_with_fee_terms_not_from_settings() fail {
+  launch(launch_tx(CampaignDatum { ..terms(), fee_bps: 0 }))
+}
+
+test launch_fails_with_fee_address_not_from_settings() fail {
+  launch(launch_tx(CampaignDatum { ..terms(), fee_address: key_address(mallory) }))
+}
+
+test launch_fails_when_settings_fee_exceeds_cap() fail {
+  launch(
+    Transaction {
+      ..launch_tx(CampaignDatum { ..terms(), fee_bps: 600 }),
+      reference_inputs: [settings_input_with(params(False, 600))],
+    },
+  )
+}
+
+test launch_fails_with_a_reserve_below_the_minimum() fail {
+  let tx = launch_tx(terms())
+  expect [o] = tx.outputs
+  launch(
+    Transaction {
+      ..tx,
+      outputs: [Output { ..o, value: from_lovelace(2 * ada) |> add(policy, nft(), 1) }],
+    },
+  )
+}
+
+/// 5% of a 100 ADA goal is 5 ADA: too small a tranche to stream.
+test launch_fails_with_a_milestone_below_the_minimum_tranche() fail {
+  launch(
+    launch_tx(
+      CampaignDatum {
+        ..terms(),
+        milestones: [
+          Milestone { bps: 500, deadline: m1_deadline },
+          Milestone { bps: 9_500, deadline: m2_deadline },
+        ],
+      },
+    ),
+  )
+}
+
+test launch_fails_with_zero_goal() fail {
+  launch(launch_tx(CampaignDatum { ..terms(), goal: 0 }))
+}
+
+test launch_fails_with_zero_stream() fail {
+  launch(launch_tx(CampaignDatum { ..terms(), stream_ms: 0 }))
+}
+
+test launch_fails_with_no_milestones() fail {
+  launch(launch_tx(CampaignDatum { ..terms(), milestones: [] }))
 }
 
 // ------------------------------------------------------------------- batch
@@ -613,6 +679,49 @@ test pledge_batch_fails_without_share_mint() fail {
   )
 }
 
+/// A datum on the backer's output could make the shares unspendable when the
+/// backer's address is a script.
+test batch_fails_when_backer_output_carries_a_datum() fail {
+  let tx = batch_tx()
+  expect [c, a, b] = tx.outputs
+  let junk: Data = 42
+  run_spend(
+    terms(),
+    batch_redeemer(),
+    Transaction { ..tx, outputs: [c, Output { ..a, datum: InlineDatum(junk) }, b] },
+  )
+}
+
+test batch_fails_when_backer_outs_include_the_campaign_output() fail {
+  run_spend(terms(), Batch { out: 0, backer_outs: [0, 1] }, batch_tx())
+}
+
+test batch_fails_with_fewer_backer_outputs_than_pledges() fail {
+  run_spend(terms(), Batch { out: 0, backer_outs: [1] }, batch_tx())
+}
+
+test batch_fails_with_a_non_pledge_script_input() fail {
+  let fake = Input { ..campaign_input(terms()), output_reference: ref(#"dd", 0) }
+  let fake_no_nft =
+    Input {
+      ..fake,
+      output: Output { ..fake.output, value: from_lovelace(30 * ada) },
+    }
+  let tx = batch_tx()
+  expect [own, ..rest] = tx.inputs
+  run_spend(terms(), batch_redeemer(), Transaction { ..tx, inputs: [own, fake_no_nft, ..rest] })
+}
+
+test follow_mint_fails_without_a_campaign_input() fail {
+  run_mint(
+    Follow,
+    Transaction {
+      ..batch_tx(),
+      inputs: [pledge_input(backer_a, 30 * ada, 1)],
+    },
+  )
+}
+
 // ---------------------------------------------------------- pledge cancel
 
 test pledge_cancel_by_backer_ok() {
@@ -720,6 +829,48 @@ test creator_cancel_once_active_fails() fail {
       extra_signatories: [creator_key],
     }
   run_spend(before, CreatorCancel { out: 0 }, tx)
+}
+
+test finalize_fails_minting_shares() fail {
+  let before = funded(100 * ada, Fundraising)
+  run_spend(
+    before,
+    Finalize { out: 0 },
+    Transaction {
+      ..finalize_tx(before, funded(100 * ada, Active { next: 0 }), deadline + 1),
+      mint: from_asset(policy, shares(), 1),
+    },
+  )
+}
+
+test finalize_fails_adding_a_token_to_the_campaign() fail {
+  let before = funded(100 * ada, Fundraising)
+  let tx = finalize_tx(before, funded(100 * ada, Active { next: 0 }), deadline + 1)
+  expect [o] = tx.outputs
+  run_spend(
+    before,
+    Finalize { out: 0 },
+    Transaction { ..tx, outputs: [Output { ..o, value: add(o.value, policy, shares(), 1) }] },
+  )
+}
+
+test finalize_fails_moving_the_campaign_to_another_stake_key() fail {
+  let before = funded(100 * ada, Fundraising)
+  let tx = finalize_tx(before, funded(100 * ada, Active { next: 0 }), deadline + 1)
+  expect [o] = tx.outputs
+  run_spend(
+    before,
+    Finalize { out: 0 },
+    Transaction {
+      ..tx,
+      outputs: [
+        Output {
+          ..o,
+          address: address.with_delegation_key(o.address, mallory),
+        },
+      ],
+    },
+  )
 }
 
 // ----------------------------------------------------------------- approve
@@ -858,11 +1009,106 @@ test approve_fails_without_fee() fail {
   approve(Transaction { ..tx, outputs: [c, v, plain_output(key_address(mallory), 800_000)] })
 }
 
-test approve_fails_when_settings_fee_exceeds_cap() fail {
+/// Approve does not read Settings: the fee fixed at launch applies, and a
+/// paused, repriced or missing Settings instance cannot block a release.
+test approve_ignores_later_settings_changes() {
+  and {
+    approve(
+      Transaction {
+        ..approve_tx(),
+        reference_inputs: [settings_input_with(params(True, 600))],
+      },
+    ),
+    approve(Transaction { ..approve_tx(), reference_inputs: [] }),
+  }
+}
+
+/// A campaign whose first milestone is due long after `deadline`, so that
+/// validity windows longer than an hour fit before it.
+fn late_campaign() -> CampaignDatum {
+  CampaignDatum {
+    ..funded(100 * ada, Active { next: 0 }),
+    milestones: [
+      Milestone { bps: 4_000, deadline: 10_000_000 },
+      Milestone { bps: 6_000, deadline: 20_000_000 },
+    ],
+  }
+}
+
+fn late_approve(from: Int, start: Int) -> Bool {
+  let before = late_campaign()
+  run_spend(
+    before,
+    Approve { out: 0, vest_out: 1, fee_out: 2, start },
+    Transaction {
+      ..placeholder,
+      inputs: [campaign_input(before)],
+      outputs: [
+        campaign_output(
+          CampaignDatum {
+            ..before,
+            released: 40 * ada,
+            pool: 60 * ada,
+            status: Active { next: 1 },
+          },
+        ),
+        vesting_output(39_200_000, start),
+        plain_output(key_address(fee_key), 800_000),
+      ],
+      extra_signatories: [reviewer_key],
+      validity_range: interval.between(from, 5_000_000),
+    },
+  )
+}
+
+test approve_with_an_hour_long_window_ok() {
+  late_approve(5_000_000 - 3_600_000, 1_400_000)
+}
+
+/// A window reaching far into the past would let `start` be backdated.
+test approve_fails_with_a_window_reaching_into_the_past() fail {
+  late_approve(0, 0)
+}
+
+test approve_fails_when_fee_output_is_the_vesting_output() fail {
+  run_spend(
+    funded(100 * ada, Active { next: 0 }),
+    Approve { out: 0, vest_out: 1, fee_out: 1, start: approve_at },
+    approve_tx(),
+  )
+}
+
+test approve_fails_skipping_a_milestone() fail {
+  let tx = approve_tx()
+  expect [_, v, f] = tx.outputs
+  let before = funded(100 * ada, Active { next: 0 })
   approve(
     Transaction {
+      ..tx,
+      outputs: [
+        campaign_output(
+          CampaignDatum {
+            ..before,
+            released: 40 * ada,
+            pool: 60 * ada,
+            status: Completed,
+          },
+        ),
+        v,
+        f,
+      ],
+    },
+  )
+}
+
+test approve_fails_while_fundraising() fail {
+  let before = funded(100 * ada, Fundraising)
+  run_spend(
+    before,
+    approve_redeemer(),
+    Transaction {
       ..approve_tx(),
-      reference_inputs: [settings_input_with(params(False, 600))],
+      inputs: [campaign_input(before)],
     },
   )
 }
@@ -1141,6 +1387,35 @@ test close_fails_by_stranger() fail {
       pool: 0,
     }
   run_spend(d, Close, close_tx(d, mallory))
+}
+
+test close_failed_after_all_refunds_ok() {
+  let d = CampaignDatum { ..funded(100 * ada, Failed), pool: 0, shares: 0 }
+  run_spend(d, Close, close_tx(d, creator_key))
+}
+
+test close_fails_without_burning_the_nft() fail {
+  let d =
+    CampaignDatum {
+      ..funded(100 * ada, Completed),
+      released: 100 * ada,
+      pool: 0,
+    }
+  run_spend(d, Close, Transaction { ..close_tx(d, creator_key), mint: assets.zero })
+}
+
+test refund_fails_burning_more_than_outstanding() fail {
+  let before = CampaignDatum { ..funded(100 * ada, Failed), shares: 10 }
+  run_spend(
+    before,
+    Refund { out: 0 },
+    Transaction {
+      ..placeholder,
+      inputs: [campaign_input(before)],
+      outputs: [campaign_output(CampaignDatum { ..before, pool: 0, shares: -1 })],
+      mint: from_asset(policy, shares(), -11),
+    },
+  )
 }
 
 // ---------------------------------------------------------- double campaign

@@ -183,6 +183,12 @@ async function launch(args: string[]): Promise<void> {
     deadline: deadline + (i + 1) * Number(stepMin) * 60_000,
   }));
   const reviewerKey = reviewer ?? (await tranche.walletKey()).keyHash;
+  if (!reviewer) {
+    console.log(
+      "Warning: no reviewer given, so you review your own milestones. Backers are then " +
+        "protected only if the goal is missed; name an independent reviewer for real campaigns.",
+    );
+  }
   const { built, campaignId } = await tranche.launch({
     goal: BigInt(goalAda) * ADA,
     deadline,

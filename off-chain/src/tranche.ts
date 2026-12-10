@@ -43,6 +43,8 @@ import {
   type Credential,
   decodeTrancheDatum,
   decodeVestingDatum,
+  MAX_APPROVE_WINDOW_MS,
+  MIN_RESERVE,
   type Milestone,
   nftName,
   type PledgeDatum,
@@ -65,9 +67,11 @@ import { chainTime, decodeSettings } from "./settings.js";
 /** How long a transaction stays valid when no deadline cuts it shorter. */
 export const TX_TTL_MS = 10 * 60_000;
 /** Lovelace locked with the campaign NFT for its whole life; returned at close. */
-export const DEFAULT_RESERVE = 5_000_000n;
+export const DEFAULT_RESERVE = MIN_RESERVE;
 /** Lovelace a pledge order carries on top of the pledge; returned with the shares. */
 export const DEFAULT_PLEDGE_DEPOSIT = 2_000_000n;
+/** Validity window of an Approve: well inside the validator's limit. */
+const APPROVE_WINDOW_MS = Math.min(TX_TTL_MS, MAX_APPROVE_WINDOW_MS);
 /** A fee output below the ledger's min-UTxO is topped up by the payer. */
 export const MIN_FEE_OUTPUT = 1_000_000n;
 /** Most pledge orders one batch folds in, to stay inside the execution budget. */
@@ -344,6 +348,8 @@ export class TrancheContract {
     const { utxo: settingsUtxo, params } = await this.readSettings();
     if (params.paused) throw new Error("The protocol is paused: launches are blocked");
     assertLaunchTerms(terms, params.maxMilestones);
+    const reserve = terms.reserve ?? DEFAULT_RESERVE;
+    if (reserve < MIN_RESERVE) throw new Error(`The reserve must be at least ${MIN_RESERVE} lovelace`);
     const now = await chainTime(this.provider);
     if (now >= terms.deadline) throw new Error("The fundraising deadline has already passed");
 
@@ -351,15 +357,19 @@ export class TrancheContract {
     const seed = utxos[0];
     if (seed === undefined) throw new Error("No UTxOs found in wallet");
     const campaignId = campaignIdOf(seed);
+    const creatorKey = paymentKeyHash(changeAddress);
     const datum: CampaignDatum = {
       campaignId,
-      creator: { kind: "key", hash: paymentKeyHash(changeAddress) },
+      creator: { kind: "key", hash: creatorKey },
       creatorAddress: changeAddress,
       reviewer: terms.reviewer,
       goal: terms.goal,
       deadline: terms.deadline,
       milestones: terms.milestones,
       streamMs: terms.streamMs,
+      // The fee terms are copied from Settings now and never change after.
+      feeBps: params.feeBps,
+      feeAddress: params.feeAddress,
       raised: 0n,
       released: 0n,
       pool: 0n,
@@ -375,11 +385,12 @@ export class TrancheContract {
       }),
       output({
         address: this.address,
-        value: { lovelace: terms.reserve ?? DEFAULT_RESERVE, [this.nftUnit(campaignId)]: 1n },
+        value: { lovelace: reserve, [this.nftUnit(campaignId)]: 1n },
         datum: { type: "inline", data: campaignDatumToData(datum) },
         label: "campaign",
       }),
       referenceInput({ utxo: settingsUtxo, label: "settings" }),
+      guard.pubKey({ keyHash: creatorKey }),
       validity({ until: Math.min(now + TX_TTL_MS, terms.deadline) }),
     ]);
     return { built, campaignId };
@@ -441,8 +452,15 @@ export class TrancheContract {
     const now = await chainTime(this.provider);
     if (now >= c.datum.deadline) throw new Error("The fundraising deadline has passed");
 
+    // ADA-only orders: an order stuffed with junk tokens could make its
+    // backer output unbuildable and block every batch that includes it.
     const orders = (await this.listPledges(campaignId))
-      .filter((o) => o.datum.amount >= params.minPledge && valueOf(o.utxo).lovelace! >= o.datum.amount)
+      .filter(
+        (o) =>
+          o.datum.amount >= params.minPledge &&
+          o.utxo.output.amount.every((a) => a.unit === "lovelace") &&
+          valueOf(o.utxo).lovelace! >= o.datum.amount,
+      )
       .sort((a, b) => compareRefs(utxoRef(a.utxo), utxoRef(b.utxo)))
       .slice(0, maxOrders);
     if (orders.length === 0) throw new Error("No pending pledge orders to batch");
@@ -530,11 +548,11 @@ export class TrancheContract {
    */
   async approve(campaignId: string, reviewerParts?: PartEntry[]): Promise<BuiltTx> {
     const c = await this.getCampaign(campaignId);
-    const { utxo: settingsUtxo, params } = await this.readSettings();
-    const t = trancheFor(c.datum, params.feeBps);
+    // The fee was fixed at launch; Approve does not read Settings.
+    const t = trancheFor(c.datum, c.datum.feeBps);
     const milestone = c.datum.milestones[t.next]!;
     const start = await this.now();
-    const until = Math.min(start + TX_TTL_MS, milestone.deadline);
+    const until = Math.min(start + APPROVE_WINDOW_MS, milestone.deadline);
     if (until <= start) throw new Error("The milestone's approval deadline has passed");
     if (t.vested <= 0n) throw new Error("Nothing to release for this milestone");
 
@@ -581,12 +599,11 @@ export class TrancheContract {
       }),
       t.fee > 0n &&
         output({
-          address: params.feeAddress,
+          address: c.datum.feeAddress,
           value: { lovelace: t.fee > MIN_FEE_OUTPUT ? t.fee : MIN_FEE_OUTPUT },
           label: "fee",
         }),
       ...reviewer,
-      referenceInput({ utxo: settingsUtxo, label: "settings" }),
       validity({ from: start, until }),
     ]);
   }

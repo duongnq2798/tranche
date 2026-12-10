@@ -37,8 +37,8 @@ All tokens are minted under the Tranche policy, which is also the Tranche script
 | Field | Effect |
 |---|---|
 | `paused` | Blocks Launch and Batch only. |
-| `fee_bps` | Fee on each released tranche. The validator rejects any value above **500 bps (5%)**, whatever Settings says. |
-| `fee_address` | Where the fee goes. |
+| `fee_bps` | Fee on each released tranche. Copied into each campaign at launch. Launch rejects any value above **500 bps (5%)**, whatever Settings says. |
+| `fee_address` | Where the fee goes. Copied into each campaign at launch. |
 | `max_milestones` | Upper bound on milestones per campaign. |
 | `min_pledge` | Smallest pledge a Batch accepts (lovelace). |
 
@@ -58,8 +58,9 @@ These fields are fixed at launch and **never change** (the terms):
 | `reviewer` | `Authorizer { credential }` or `Committee { wallet_policy, wallet_token_name }`. |
 | `goal` | Lovelace that must be raised by `deadline` for the campaign to become active. |
 | `deadline` | End of fundraising (POSIX ms). |
-| `milestones` | `[Milestone { bps, deadline }]`. Each `bps` is greater than 0 and they sum to 10 000. Deadlines strictly increase, and the first one comes after `deadline`. |
+| `milestones` | `[Milestone { bps, deadline }]`. Each `bps` is greater than 0 and they sum to 10 000. Each milestone's share of the goal is at least `min_tranche` (10 ADA), so every tranche's vesting output stays above the ledger's min-UTxO even after the fee. Deadlines strictly increase, and the first one comes after `deadline`. |
 | `stream_ms` | Vesting length of each released tranche. Must be greater than 0. |
+| `fee_bps`, `fee_address` | The protocol fee, copied from Settings at launch. A later change to Settings never reprices or blocks a live campaign. |
 
 These fields are state and change with the transitions below:
 
@@ -71,7 +72,7 @@ These fields are state and change with the transitions below:
 | `shares` | Share tokens outstanding. |
 | `status` | `Fundraising`, `Active { next }`, `Failed` or `Completed`. |
 
-The campaign UTxO holds exactly `reserve + pool` lovelace plus its NFT, where `reserve` is the min-ADA the creator locked at launch.
+The campaign UTxO holds exactly `reserve + pool` lovelace plus its NFT. `reserve` is the lovelace the creator locked at launch, at least `min_reserve` (5 ADA); this keeps the output above min-UTxO as the datum grows.
 
 ### `PledgeDatum`
 
@@ -98,11 +99,11 @@ Every transition below spends exactly one campaign UTxO, identified by its NFT, 
 
 | Transition | Who | Validity range | Other rules |
 |---|---|---|---|
-| **Launch** (mint) | creator | upper bound ≤ `deadline` | Settings not paused. Seed spent. Exactly 1 NFT minted. Output `out` is at the Tranche script, holds only ADA + NFT, and carries a well-formed `Campaign` datum with zeroed state, status `Fundraising` and at most `max_milestones` milestones. |
-| **Batch** | anyone | upper bound ≤ `deadline` | Status Fundraising, not paused. Every other input at the Tranche script is a pledge for this campaign with `amount ≥ min_pledge`. Backer outputs `backer_outs` are strictly ascending and none equals `out`. Pledge *i*'s backer output, at its `backer_address`, receives the order's value minus `amount` lovelace plus `amount` shares. Minted exactly `Σ amount` shares. The campaign gains exactly `Σ amount`, and `raised`, `pool` and `shares` each grow by `Σ amount`. |
+| **Launch** (mint) | creator (authorized; `creator_address` pays to `creator`) | upper bound ≤ `deadline` | Settings not paused. Seed spent. Exactly 1 NFT minted. Output `out` is at the Tranche script, holds only ADA (≥ `min_reserve`) + NFT, and carries a well-formed `Campaign` datum: zeroed state, status `Fundraising`, at most `max_milestones` milestones, and `fee_bps`/`fee_address` equal to Settings (fee ≤ 5%). |
+| **Batch** | anyone | upper bound ≤ `deadline` | Status Fundraising, not paused. Every other input at the Tranche script is a pledge for this campaign with `amount ≥ min_pledge`. Backer outputs `backer_outs` are strictly ascending and none equals `out`. Pledge *i*'s backer output, at its `backer_address`, receives the order's value minus `amount` lovelace plus `amount` shares, with no datum and no reference script (either could make the shares unspendable at a script address). Minted exactly `Σ amount` shares. The campaign gains exactly `Σ amount`, and `raised`, `pool` and `shares` each grow by `Σ amount`. |
 | **Finalize** | anyone | lower bound > `deadline` | Status Fundraising. Goes to `Active{0}` if `raised ≥ goal`, else `Failed`. Value unchanged. |
 | **CreatorCancel** | creator | — | Status Fundraising, goes to `Failed`. |
-| **Approve** | reviewer | upper bound ≤ `milestones[next].deadline`; lower bound ≤ `start` ≤ upper bound | Status `Active{next}`. `cumulative = raised × Σbps[0..=next] / 10 000` and `tranche = cumulative − released`. `fee = tranche × fee_bps / 10 000`, paid to `fee_address` at `fee_out` when it is positive. Output `vest_out` is at the vesting script (no stake credential) and holds exactly `tranche − fee` lovelace with inline `VestingDatum { beneficiary = locker = creator, [ADA total], start, start + stream_ms, start + stream_ms + 1 }`. The campaign loses exactly `tranche`, `released = cumulative` and `pool −= tranche`. Status goes to `Active{next+1}`, or `Completed` after the last milestone. |
+| **Approve** | reviewer | upper bound ≤ `milestones[next].deadline`; upper − lower ≤ `max_approve_window` (1 hour); lower bound ≤ `start` ≤ upper bound | Status `Active{next}`. Settings is not read. `cumulative = raised × Σbps[0..=next] / 10 000` and `tranche = cumulative − released`. `fee = tranche × fee_bps / 10 000` (the campaign's own fee terms), paid to the campaign's `fee_address` at `fee_out` when it is positive. Output `vest_out` is at the vesting script (no stake credential) and holds exactly `tranche − fee` lovelace with inline `VestingDatum { beneficiary = locker = creator, [ADA total], start, start + stream_ms, start + stream_ms + 1 }`. The campaign loses exactly `tranche`, `released = cumulative` and `pool −= tranche`. Status goes to `Active{next+1}`, or `Completed` after the last milestone. |
 | **Reject** | reviewer, or anyone once `milestones[next].deadline` has passed (lower bound > it) | — | Status `Active{next}`, goes to `Failed`. Value unchanged. |
 | **Refund** | any share holder | — | Status Failed. Burns `s` shares of this campaign, with `0 < s ≤ shares`. `payout = pool × s / shares`, or `pool` if `s = shares`. The campaign loses exactly `payout`, `pool −= payout` and `shares −= s`. |
 | **Close** | creator | — | `pool = 0` and either `Completed`, or `Failed` with `shares = 0`. Burns the NFT. The reserve returns to whoever builds the transaction (the creator). |
@@ -126,22 +127,26 @@ Each invariant names the tests that cover it.
    Tests: `batch_fails_when_extra_shares_are_minted`, `refund_fails_without_burning`, `launch_fails_minting_shares_too`.
 3. **Every release is authorized and bounded.** No tranche leaves without reviewer authorization before the milestone deadline, and each tranche is at most its milestone's share.
    Tests: `approve_fails_without_reviewer`, `approve_fails_after_milestone_deadline`, `committee_approve_fails_via_deposit_path`.
-4. **Releases go to the creator through library vesting.** The beneficiary is the creator, the stream cannot be backdated, and the fee goes to `fee_address`.
-   Tests: `approve_fails_with_wrong_beneficiary`, `approve_fails_paying_tranche_to_someone_else`, `approve_fails_with_backdated_stream`, `approve_fails_without_fee`.
+4. **Releases go to the creator through library vesting.** The beneficiary is the creator, the stream starts within an hour of the approval (it cannot be backdated), and the fee goes to the campaign's `fee_address`.
+   Tests: `approve_fails_with_wrong_beneficiary`, `approve_fails_paying_tranche_to_someone_else`, `approve_fails_with_backdated_stream`, `approve_fails_with_a_window_reaching_into_the_past`, `approve_fails_without_fee`.
 5. **Refunds are pro rata.** The last refund sweeps the remainder, so rounding never strands lovelace.
    Tests: `refund_after_partial_release_is_pro_rata`, `refund_last_holder_sweeps_pool`, `approve_last_milestone_completes_with_exact_remainder`.
 6. **Terms are immutable.** Every continuation datum is rebuilt from the old datum, and only the state fields change.
-7. **Pausing never locks funds.** Only Launch and Batch read the pause flag. Cancel, Finalize, Reject, Refund and Close do not read Settings at all.
+7. **Settings can never lock or reprice funds.** Only Launch and Batch read Settings. Approve, Cancel, Finalize, Reject, Refund and Close do not read it at all (`approve_ignores_later_settings_changes`).
 8. **No double satisfaction.** One campaign input per transaction (`two_campaigns_in_one_tx_fail`). Backer outputs are distinct (`batch_fails_when_two_orders_share_an_output`). `vest_out`, `fee_out` and `out` are pairwise distinct.
-9. **Fee cap.** The fee is at most 5% even if Settings is misconfigured (`approve_fails_when_settings_fee_exceeds_cap`).
+9. **Fee cap.** A campaign's fee is at most 5% even if Settings is misconfigured (`launch_fails_when_settings_fee_exceeds_cap`), and it is fixed for the campaign's life.
+10. **Only the creator launches under their name** (`launch_fails_without_creator_signature`, `launch_fails_when_creator_address_is_someone_else`).
 
 ## Trust assumptions and known limitations
 
 - **Reviewer.** The reviewer is trusted to judge milestones honestly. A reviewer that disappears can only *fail* the campaign, through the deadline rule; it can never trap funds.
-- **Protocol admin.** The admin controls Settings: the pause flag (which cannot lock funds), the fee (capped at 5%) and `min_pledge`/`max_milestones`.
+- **Protocol admin.** The admin controls Settings: the pause flag, the fee for *new* campaigns (capped at 5%), and `min_pledge`/`max_milestones`.
   - Changes wait `apply_delay`, which the Settings instance fixes at deployment.
-  - Closing the Settings instance would block Approve. Campaigns would then fail through Reject after the milestone deadline and refund.
+  - Settings only gates new launches and batches. Pausing, repricing, or even closing Settings cannot block an approval, a rejection, a refund or a close of an existing campaign. At worst it stops fundraising, and those campaigns then fail and refund.
 - **Released tranches cannot be clawed back.** A released tranche belongs to the creator. The library vesting contract only allows `Cancel` (by `locker` = creator) after `recovery_time`, so it gives no claw-back. Streaming smooths the payout over time; it does not reverse it.
 - **Refunds are serialized.** They all go through the campaign UTxO, one refund per block per campaign. Pledges are not serialized: each order is its own UTxO and Batch folds many at once.
-- **Batch size.** It is bounded by transaction size and execution units; see the testing report for measured limits.
+- **Batch size.** It is bounded by transaction size and execution units; see the testing report for measured limits. The reference batcher only takes ADA-only orders, so an order stuffed with junk tokens cannot block it.
+- **Creator as reviewer.** Nothing stops a creator from naming themselves reviewer. Such a campaign is escrow with a refund on missed goals only, and the frontend must say so.
+- **A stranded reserve.** Close after a failure needs every share refunded; if a holder never refunds, the 5 ADA reserve and their unclaimed part stay in the campaign.
+- **Stream acceleration.** Within one transaction the creator may claim an older stream and, with the reviewer's signature, receive a new one whose output also serves as the old stream's continuation. This needs identical datums (same amount and start), only speeds up money already released to them, and needs the reviewer to sign.
 - **Audit status.** The validator is unaudited hackathon code built on an unaudited pre-release library (contracts-library v0.2.0).

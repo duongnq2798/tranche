@@ -54,6 +54,10 @@ export type CampaignDatum = {
   milestones: Milestone[];
   /** How long each released tranche streams for, in ms. */
   streamMs: number;
+  /** Protocol fee on each release (bps), fixed from Settings at launch. */
+  feeBps: number;
+  /** Bech32 address the fee goes to, fixed from Settings at launch. */
+  feeAddress: string;
   raised: bigint;
   released: bigint;
   pool: bigint;
@@ -85,6 +89,12 @@ export type TrancheParams = {
 export const BPS_TOTAL = 10_000n;
 /** The validator rejects any fee above this, whatever Settings says. */
 export const MAX_FEE_BPS = 500;
+/** Smallest share of the goal one milestone may release (validator `min_tranche`). */
+export const MIN_TRANCHE = 10_000_000n;
+/** Smallest lovelace reserve locked with a campaign NFT (validator `min_reserve`). */
+export const MIN_RESERVE = 5_000_000n;
+/** Longest validity window of an Approve (validator `max_approve_window`). */
+export const MAX_APPROVE_WINDOW_MS = 3_600_000;
 
 // ------------------------------------------------------------ identifiers
 
@@ -151,6 +161,8 @@ export function campaignDatumToData(d: CampaignDatum): Data {
       BigInt(d.deadline),
       d.milestones.map(milestoneToData),
       BigInt(d.streamMs),
+      BigInt(d.feeBps),
+      addressToData(d.feeAddress),
       d.raised,
       d.released,
       d.pool,
@@ -307,11 +319,13 @@ export function decodeTrancheDatum(cbor: string, networkId: number): TrancheDatu
           };
         }),
         streamMs: Number(int(f[7], "stream_ms")),
-        raised: int(f[8], "raised"),
-        released: int(f[9], "released"),
-        pool: int(f[10], "pool"),
-        shares: int(f[11], "shares"),
-        status: statusFromJson(f[12]),
+        feeBps: Number(int(f[8], "fee_bps")),
+        feeAddress: addressFromJson(f[9], networkId),
+        raised: int(f[10], "raised"),
+        released: int(f[11], "released"),
+        pool: int(f[12], "pool"),
+        shares: int(f[13], "shares"),
+        status: statusFromJson(f[14]),
       },
     };
   }
@@ -413,6 +427,11 @@ export function assertLaunchTerms(
   let sum = 0;
   for (const m of t.milestones) {
     if (!(m.bps > 0)) throw new Error("every milestone must release a positive share");
+    if (t.goal * BigInt(m.bps) < MIN_TRANCHE * BPS_TOTAL) {
+      throw new Error(
+        `every milestone must release at least ${Number(MIN_TRANCHE) / 1e6} ADA of the goal`,
+      );
+    }
     if (!(m.deadline > after)) {
       throw new Error("milestone deadlines must increase, starting after the fundraising deadline");
     }

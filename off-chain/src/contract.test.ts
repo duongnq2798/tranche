@@ -37,6 +37,8 @@ const campaign: CampaignDatum = {
     { bps: 6_000, deadline: 3_000_000 },
   ],
   streamMs: 100_000,
+  feeBps: 200,
+  feeAddress: ADDRESS,
   raised: 0n,
   released: 0n,
   pool: 0n,
@@ -133,6 +135,15 @@ describe("launch terms", () => {
     ["a milestone before the deadline", { milestones: [{ bps: 10_000, deadline: 1_000_000 }] }],
     ["no milestones", { milestones: [] }],
     ["a zero goal", { goal: 0n }],
+    [
+      "a milestone worth under 10 ADA of the goal",
+      {
+        milestones: [
+          { bps: 500, deadline: 2_000_000 },
+          { bps: 9_500, deadline: 3_000_000 },
+        ],
+      },
+    ],
   ])("rejects %s", (_, change) => {
     expect(() => assertLaunchTerms({ ...campaign, ...change }, 5)).toThrow();
   });

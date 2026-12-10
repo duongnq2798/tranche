@@ -14,7 +14,9 @@ use aiken/interval.{Finite}
 use aiken/primitive/bytearray
 use cardano/address.{Address, Script}
 use cardano/assets.{AssetName, PolicyId, Assets, ada_asset_name, ada_policy_id}
-use cardano/transaction.{InlineDatum, Input, Output, OutputReference, Transaction}
+use cardano/transaction.{
+  InlineDatum, Input, NoDatum, Output, OutputReference, Transaction,
+}
 use contracts_library/authorization
 use contracts_library/settings/utils.{get_settings_datum}
 use contracts_library/smart_wallet/types as wallet
@@ -31,6 +33,19 @@ pub const bps_total = 10_000
 
 /// Hard on-chain cap on the protocol fee (5%), whatever Settings says.
 pub const max_fee_bps = 500
+
+/// Smallest share of the goal a milestone may release (lovelace). Keeps every
+/// tranche's vesting output above the ledger's min-UTxO, even after the fee.
+pub const min_tranche = 10_000_000
+
+/// Smallest lovelace reserve locked with the campaign NFT. Covers the min-UTxO
+/// of the campaign output as its datum grows, since every continuation keeps
+/// the reserve exactly.
+pub const min_reserve = 5_000_000
+
+/// Longest validity window an Approve may have (1 hour), so the vesting
+/// stream's `start` is pinned close to the real time of approval.
+pub const max_approve_window = 3_600_000
 
 // ------------------------------------------------------------- identifiers
 
@@ -106,29 +121,37 @@ fn strictly_ascending(xs: List<Int>) -> Bool {
   }
 }
 
-/// Milestones are non-empty, each releases a positive share, their deadlines
-/// strictly increase after the fundraising deadline, and the shares sum to
-/// exactly 100%.
+/// Milestones are non-empty, each releases at least `min_tranche` of the
+/// goal, their deadlines strictly increase after the fundraising deadline,
+/// and the shares sum to exactly 100%.
 pub fn milestones_valid(
   milestones: List<Milestone>,
+  goal: Int,
   after: Int,
   acc_bps: Int,
 ) -> Bool {
   when milestones is {
     [] -> acc_bps == bps_total
     [m, ..rest] ->
-      m.bps > 0 && m.deadline > after && milestones_valid(
+      m.bps > 0 && goal * m.bps >= min_tranche * bps_total && m.deadline > after && milestones_valid(
         rest,
+        goal,
         m.deadline,
         acc_bps + m.bps,
       )
   }
 }
 
-/// The datum a freshly launched campaign must carry.
-pub fn launch_datum_valid(d: CampaignDatum, max_milestones: Int) -> Bool {
+/// The datum a freshly launched campaign must carry. Its fee terms are the
+/// ones Settings holds now.
+pub fn launch_datum_valid(d: CampaignDatum, params: TrancheParams) -> Bool {
   let count = list.length(d.milestones)
   and {
+    d.creator_address.payment_credential == d.creator,
+    d.fee_bps == params.fee_bps,
+    d.fee_address == params.fee_address,
+    d.fee_bps >= 0,
+    d.fee_bps <= max_fee_bps,
     d.goal > 0,
     d.stream_ms > 0,
     d.raised == 0,
@@ -137,8 +160,8 @@ pub fn launch_datum_valid(d: CampaignDatum, max_milestones: Int) -> Bool {
     d.shares == 0,
     d.status == Fundraising,
     count > 0,
-    count <= max_milestones,
-    milestones_valid(d.milestones, d.deadline, 0),
+    count <= params.max_milestones,
+    milestones_valid(d.milestones, d.goal, d.deadline, 0),
   }
 }
 
@@ -227,9 +250,15 @@ pub fn validate_mint(
           nft_name(id),
           1,
         ),
+        assets.lovelace_of(output.value) >= min_reserve,
         output.reference_script == None,
         d.campaign_id == id,
-        launch_datum_valid(d, params.max_milestones),
+        launch_datum_valid(d, params),
+        authorization.is_authorized(
+          d.creator,
+          tx.extra_signatories,
+          tx.withdrawals,
+        ),
         upper_bound(tx) <= d.deadline,
       }
     }
@@ -368,16 +397,20 @@ fn validate_campaign(
       expect Active { next } = c.status
       expect Some(milestone) = list.at(c.milestones, next)
       expect reviewer_approves(c.reviewer, tx)
-      expect upper_bound(tx) <= milestone.deadline
-      expect lower_bound(tx) <= start && start <= upper_bound(tx)
+      let lower = lower_bound(tx)
+      let upper = upper_bound(tx)
+      expect upper <= milestone.deadline
+      // A short window pins `start` to the time of approval: no backdating.
+      expect upper - lower <= max_approve_window
+      expect lower <= start && start <= upper
       expect mint == []
       expect vest_out != out && fee_out != out && vest_out != fee_out
-      let params = read_settings(tx, settings_policy, settings_token_name)
-      expect params.fee_bps >= 0 && params.fee_bps <= max_fee_bps
+      // The fee terms were fixed at launch; Settings is not read here, so no
+      // Settings change can block or reprice a release.
       let cumulative =
         c.raised * cumulative_bps(c.milestones, next) / bps_total
       let tranche = cumulative - c.released
-      let fee = tranche * params.fee_bps / bps_total
+      let fee = tranche * c.fee_bps / bps_total
       let vested = tranche - fee
       expect tranche > 0 && vested > 0
       // The tranche streams to the creator through the contracts-library
@@ -402,7 +435,7 @@ fn validate_campaign(
       expect vest.value == assets.from_lovelace(vested)
       expect vest.datum == InlineDatum(vesting_datum)
       expect vest.reference_script == None
-      expect fee_paid(tx, fee_out, params.fee_address, fee)
+      expect fee_paid(tx, fee_out, c.fee_address, fee)
       let last = next + 1 == list.length(c.milestones)
       continues(
         tx,
@@ -518,6 +551,9 @@ fn fold_pledges(
           |> assets.add(policy, share_name(campaign_id), p.amount)
       expect output.address == p.backer_address
       expect assets.match(output.value, owed, fn(have, want) { have >= want })
+      // Nothing that could make the shares unspendable at a script address.
+      expect output.datum == NoDatum
+      expect output.reference_script == None
       fold_pledges(
         rest_inputs,
         rest_outs,

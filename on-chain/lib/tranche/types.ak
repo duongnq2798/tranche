@@ -54,6 +54,11 @@ pub type CampaignDatum {
   /// How long each released tranche streams to the creator through the
   /// contracts-library linear vesting contract (ms).
   stream_ms: Int,
+  /// Protocol fee on each released tranche (basis points), copied from
+  /// Settings at launch: changing Settings never changes a live campaign.
+  fee_bps: Int,
+  /// Where that fee goes, copied from Settings at launch.
+  fee_address: Address,
   /// Lovelace pledged and folded in (only grows while fundraising).
   raised: Int,
   /// Lovelace released to milestones so far (fees included).
