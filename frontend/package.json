@@ -10,6 +10,7 @@
     "prebuild": "node scripts/sync-deployment.mjs",
     "build": "next build --webpack",
     "start": "next start",
+    "pretypecheck": "node scripts/sync-deployment.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --passWithNoTests"
   },

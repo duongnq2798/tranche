@@ -1,11 +1,20 @@
 // Server only. The chain provider and the deployment, read from the server's
 // environment. The provider key never reaches the browser: the browser talks
 // to /api/chain, which calls this provider.
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { BlockfrostProvider, KoiosProvider } from "@meshsdk/core";
 import type { SettingsDeployment } from "tranche-off-chain";
+
+// Bundled at build time (scripts/sync-deployment.mjs writes them), so the
+// server never depends on its working directory to find them.
+import mainnetDeployment from "@/generated/deployment.mainnet.json";
+import preprodDeployment from "@/generated/deployment.preprod.json";
+import previewDeployment from "@/generated/deployment.preview.json";
+
+const BUNDLED: Record<Network, unknown> = {
+  preprod: preprodDeployment,
+  preview: previewDeployment,
+  mainnet: mainnetDeployment,
+};
 
 export type Network = "preprod" | "preview" | "mainnet";
 export const NETWORK_ID: Record<Network, number> = { preprod: 0, preview: 0, mainnet: 1 };
@@ -75,8 +84,7 @@ export function settingsDeployment(): SettingsDeployment | null {
   if (deployment !== undefined) return deployment;
   const fromEnv = env("TRANCHE_SETTINGS");
   try {
-    const raw = fromEnv || readFileSync(join(process.cwd(), "src", "generated", `deployment.${network()}.json`), "utf8");
-    const j = JSON.parse(raw) as SettingsDeployment | null;
+    const j = (fromEnv ? JSON.parse(fromEnv) : BUNDLED[network()]) as SettingsDeployment | null;
     deployment = j && j.seedUtxo && j.authKeyHash ? j : null;
   } catch {
     deployment = null;
