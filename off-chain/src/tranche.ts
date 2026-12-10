@@ -4,6 +4,7 @@ import {
   type Data,
   deserializeAddress,
   guard,
+  metadata,
   mint,
   type NetworkInput,
   networkConfig,
@@ -56,6 +57,13 @@ import {
   type TrancheParams,
   trancheFor,
 } from "./datum.js";
+import {
+  type CampaignContent,
+  campaignContentToMetadata,
+  type DecisionNote,
+  decisionNoteToMetadata,
+  TRANCHE_METADATA_LABEL,
+} from "./metadata.js";
 import { chainTime, decodeSettings } from "./settings.js";
 
 // Transaction builders for Tranche, one per transition of spec/tranche.md.
@@ -92,6 +100,8 @@ export type LaunchTerms = {
   reviewer: Reviewer;
   /** Lovelace locked with the NFT (default `DEFAULT_RESERVE`). */
   reserve?: bigint;
+  /** Title, story and milestone names, written to the launch metadata. */
+  content?: CampaignContent;
 };
 
 export type TrancheContractInput = {
@@ -131,6 +141,14 @@ function compareRefs(
 
 const refKey = (r: { txHash: string; outputIndex: number }) => `${r.txHash}#${r.outputIndex}`;
 const utxoRef = (u: UTxO) => ({ txHash: u.input.txHash, outputIndex: u.input.outputIndex });
+
+/** A reviewer's note as a metadata part, or nothing. */
+function noteMetadata(note: DecisionNote | undefined): PartEntry {
+  return (
+    note !== undefined &&
+    metadata({ metadataLabel: TRANCHE_METADATA_LABEL, value: decisionNoteToMetadata(note) })
+  );
+}
 
 /** The payment key hash behind an address. */
 export function paymentKeyHash(address: string): string {
@@ -392,6 +410,8 @@ export class TrancheContract {
       referenceInput({ utxo: settingsUtxo, label: "settings" }),
       guard.pubKey({ keyHash: creatorKey }),
       validity({ until: Math.min(now + TX_TTL_MS, terms.deadline) }),
+      terms.content !== undefined &&
+        metadata({ metadataLabel: TRANCHE_METADATA_LABEL, value: campaignContentToMetadata(terms.content) }),
     ]);
     return { built, campaignId };
   }
@@ -546,7 +566,7 @@ export class TrancheContract {
    * vesting contract. A committee reviewer passes the parts that spend its
    * smart wallet with the `Spend` redeemer (`walletSpendParts`).
    */
-  async approve(campaignId: string, reviewerParts?: PartEntry[]): Promise<BuiltTx> {
+  async approve(campaignId: string, reviewerParts?: PartEntry[], note?: DecisionNote): Promise<BuiltTx> {
     const c = await this.getCampaign(campaignId);
     // The fee was fixed at launch; Approve does not read Settings.
     const t = trancheFor(c.datum, c.datum.feeBps);
@@ -605,6 +625,7 @@ export class TrancheContract {
         }),
       ...reviewer,
       validity({ from: start, until }),
+      noteMetadata(note),
     ]);
   }
 
@@ -612,7 +633,7 @@ export class TrancheContract {
    * Fail an active campaign: the reviewer rejects the next milestone, or,
    * once its deadline has passed, anyone does (`overdue`, the default then).
    */
-  async reject(campaignId: string, reviewerParts?: PartEntry[]): Promise<BuiltTx> {
+  async reject(campaignId: string, reviewerParts?: PartEntry[], note?: DecisionNote): Promise<BuiltTx> {
     const c = await this.getCampaign(campaignId);
     if (c.datum.status.kind !== "active") throw new Error("The campaign is not active");
     const milestone = c.datum.milestones[c.datum.status.next]!;
@@ -633,6 +654,7 @@ export class TrancheContract {
       this.continuation(c, { ...c.datum, status: { kind: "failed" } }),
       ...auth,
       overdue && validity({ from }),
+      noteMetadata(note),
     ]);
   }
 

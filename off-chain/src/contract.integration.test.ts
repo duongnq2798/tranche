@@ -149,7 +149,10 @@ type Actor = { wallet: MeshWallet; address: string; tranche: TrancheContract };
       streamMs: 15_000,
       reviewer: { kind: "authorizer", credential: { kind: "key", hash: reviewerKey } } as const,
     };
-    const a = await creator.tranche.launch(terms);
+    const a = await creator.tranche.launch({
+      ...terms,
+      content: { title: "Devnet campaign", summary: "Launched by the e2e test.", milestones: ["One", "Two"] },
+    });
     await run(a.built, creator.address);
     const b = await creator.tranche.launch(terms);
     await run(b.built, creator.address);
@@ -194,7 +197,10 @@ type Actor = { wallet: MeshWallet; address: string; tranche: TrancheContract };
     // Only the reviewer can approve: the creator cannot sign in its place.
     await refused(creator.tranche.approve(a.campaignId), creator.address);
     const feeBefore = await lovelaceAt(admin.address);
-    await run(await reviewer.tranche.approve(a.campaignId), reviewer.address);
+    await run(
+      await reviewer.tranche.approve(a.campaignId, undefined, { note: "Milestone one checked." }),
+      reviewer.address,
+    );
     // 40% of 110 ADA = 44 ADA; 1% fee (0.44 ADA, paid as the 1 ADA min-UTxO).
     const afterM1 = (await creator.tranche.getCampaign(a.campaignId)).datum;
     expect(afterM1).toMatchObject({ released: 44n * ADA, pool: 66n * ADA, status: { kind: "active", next: 1 } });

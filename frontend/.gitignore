@@ -1,0 +1,9 @@
+node_modules
+.next
+next-env.d.ts
+*.tsbuildinfo
+.env.local
+.vercel
+
+# Copied from off-chain/deployments by scripts/sync-deployment.mjs
+src/generated/

@@ -1,4 +1,5 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 
 import { config as loadDotenv } from "dotenv";
 import {
@@ -23,7 +24,7 @@ export type Network = keyof typeof NETWORK_IDS;
 
 // Demeter's Blockfrost-compatible API, authenticated by the key in the hostname.
 const demeterUrl = (network: Network, apiKey: string) =>
-  `https://${apiKey}.cardano-${network}.blockfrost-m1.demeter.run/api/v0`;
+  `https://${apiKey}.cardano-${network}.blockfrost-m1.dmtr.host/api/v0`;
 
 // How this project reaches the chain. The choice is driven entirely by the
 // shared ../.env, which is the cardano-init interface contract's connection
@@ -159,22 +160,31 @@ export async function resolveNetwork(
 
 /**
  * Where the Settings deployment is persisted. It names public chain data (a
- * seed UTxO and a key hash), so committing it is safe; it is per network, and
- * a reset devnet needs a fresh `just settings-init`. The Tranche script is
+ * seed UTxO and a key hash), so committing it is safe. It is per network:
+ * `deployments/<network>.json` for a public network (committed, so everyone
+ * binds to the same instance), and `settings.json` for a local devnet, which
+ * a reset makes stale (re-run `just settings-init`). The Tranche script is
  * parameterised by it, so a new deployment means a new script address.
+ * Call after `loadEnv`, which sets CARDANO_NETWORK and INDEXER_URL.
  */
-export const DEPLOYMENT_FILE = "settings.json";
+export function deploymentFile(): string {
+  if ((process.env.INDEXER_URL ?? "").trim()) return "settings.json";
+  const network = (process.env.CARDANO_NETWORK ?? "preview").trim() || "preview";
+  return `deployments/${network}.json`;
+}
 
-export function loadDeployment(path = DEPLOYMENT_FILE): SettingsDeployment | null {
+export function loadDeployment(path = deploymentFile()): SettingsDeployment | null {
   if (!existsSync(path)) return null;
   return JSON.parse(readFileSync(path, "utf-8")) as SettingsDeployment;
 }
 
 export function saveDeployment(
   deployment: SettingsDeployment,
-  path = DEPLOYMENT_FILE,
+  path = deploymentFile(),
 ): void {
-  writeFileSync(path, `${JSON.stringify(deployment, null, 2)}\n`);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, `${JSON.stringify(deployment, null, 2)}
+`);
 }
 
 /**

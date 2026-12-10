@@ -1,0 +1,85 @@
+// Server only. The chain provider and the deployment, read from the server's
+// environment. The provider key never reaches the browser: the browser talks
+// to /api/chain, which calls this provider.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { BlockfrostProvider, KoiosProvider } from "@meshsdk/core";
+import type { SettingsDeployment } from "tranche-off-chain";
+
+export type Network = "preprod" | "preview" | "mainnet";
+export const NETWORK_ID: Record<Network, number> = { preprod: 0, preview: 0, mainnet: 1 };
+
+export type ProviderKind = "blockfrost" | "koios";
+export type ChainSetup =
+  | { ok: true; network: Network; kind: ProviderKind; provider: BlockfrostProvider | KoiosProvider; koios?: { url: string; token: string } }
+  | { ok: false; network: Network; reason: string };
+
+function env(name: string): string {
+  return (process.env[name] ?? "").trim();
+}
+
+export function network(): Network {
+  const n = env("CARDANO_NETWORK") || env("NEXT_PUBLIC_CARDANO_NETWORK") || "preprod";
+  if (n !== "preprod" && n !== "preview" && n !== "mainnet") throw new Error(`Unknown CARDANO_NETWORK ${n}`);
+  return n;
+}
+
+let cached: ChainSetup | undefined;
+
+/**
+ * One of (first match wins):
+ *  - BLOCKFROST_PROJECT_ID: a blockfrost.io project id for the network;
+ *  - BLOCKFROST_URL: any Blockfrost-compatible endpoint with its auth in the URL;
+ *  - DEMETER_API_KEY: a Demeter Blockfrost port key (builds the URL);
+ *  - KOIOS_TOKEN (and optionally KOIOS_URL): a Koios token.
+ */
+export function chain(): ChainSetup {
+  if (cached) return cached;
+  const net = network();
+  const projectId = env("BLOCKFROST_PROJECT_ID");
+  const bfUrl = env("BLOCKFROST_URL");
+  const demeter = env("DEMETER_API_KEY");
+  const koiosToken = env("KOIOS_TOKEN");
+  if (projectId) {
+    cached = { ok: true, network: net, kind: "blockfrost", provider: new BlockfrostProvider(projectId) };
+  } else if (bfUrl || demeter) {
+    const url = bfUrl || `https://${demeter}.cardano-${net}.blockfrost-m1.dmtr.host/api/v0`;
+    cached = { ok: true, network: net, kind: "blockfrost", provider: new BlockfrostProvider(url) };
+  } else if (koiosToken) {
+    const url = env("KOIOS_URL") || `https://${net === "mainnet" ? "api" : net}.koios.rest/api/v1`;
+    cached = {
+      ok: true,
+      network: net,
+      kind: "koios",
+      provider: new KoiosProvider(net === "mainnet" ? "api" : net, koiosToken),
+      koios: { url, token: koiosToken },
+    };
+  } else {
+    cached = {
+      ok: false,
+      network: net,
+      reason: "No chain provider is set. Add BLOCKFROST_PROJECT_ID, BLOCKFROST_URL, DEMETER_API_KEY or KOIOS_TOKEN to frontend/.env.local.",
+    };
+  }
+  return cached;
+}
+
+let deployment: SettingsDeployment | null | undefined;
+
+/**
+ * The Settings deployment Tranche is bound to: TRANCHE_SETTINGS (JSON) if set,
+ * else the copy `npm run sync-deployment` made of off-chain/deployments/<network>.json.
+ */
+export function settingsDeployment(): SettingsDeployment | null {
+  if (deployment !== undefined) return deployment;
+  const fromEnv = env("TRANCHE_SETTINGS");
+  try {
+    const raw = fromEnv || readFileSync(join(process.cwd(), "src", "generated", `deployment.${network()}.json`), "utf8");
+    const j = JSON.parse(raw) as SettingsDeployment | null;
+    deployment = j && j.seedUtxo && j.authKeyHash ? j : null;
+  } catch {
+    deployment = null;
+  }
+  return deployment;
+}

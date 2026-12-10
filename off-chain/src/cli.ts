@@ -6,7 +6,7 @@ import {
   type ChainProvider,
   createTrancheFromEnv,
   createWalletFromEnv,
-  DEPLOYMENT_FILE,
+  deploymentFile,
   loadDeployment,
   loadEnv,
   resolveNetwork,
@@ -66,7 +66,7 @@ async function connect() {
   const deployment = loadDeployment();
   if (deployment === null) {
     throw new Error(
-      `No Settings instance (${DEPLOYMENT_FILE} missing). Launch one first: npx tsx src/cli.ts settings-init`,
+      `No Settings instance (${deploymentFile()} missing). Launch one first: npx tsx src/cli.ts settings-init`,
     );
   }
   return createTrancheFromEnv({ env, deployment });
@@ -142,7 +142,7 @@ async function settingsInit(applyDelay: number): Promise<void> {
   });
   await submit(built, provider, address, "Settings launched (unpaused, 1% fee to this wallet).");
   saveDeployment(deployment);
-  console.log(`  saved to ${DEPLOYMENT_FILE}; the Tranche script is bound to it.`);
+  console.log(`  saved to ${deploymentFile()}; the Tranche script is bound to it.`);
 }
 
 async function setPaused(paused: boolean): Promise<void> {

@@ -1,0 +1,11 @@
+# What a Vercel deploy from this folder uploads: the frontend, the off-chain
+# library it imports, and the blueprint that library bundles. Never secrets.
+**/.env.local
+**/.env.*.local
+off-chain/.env
+**/node_modules
+**/.next
+**/dist
+**/.vercel
+on-chain/build
+devnet

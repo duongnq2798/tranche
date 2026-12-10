@@ -23,3 +23,10 @@ off-chain/.env
 # OS
 .DS_Store
 Thumbs.db
+
+# Settings instance on a local devnet (a reset makes it stale). Public
+# networks use the committed off-chain/deployments/<network>.json.
+off-chain/settings.json
+
+# Vercel CLI project link
+.vercel

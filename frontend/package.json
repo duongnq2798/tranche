@@ -1,0 +1,30 @@
+{
+  "name": "tranche-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "sync-deployment": "node scripts/sync-deployment.mjs",
+    "predev": "node scripts/sync-deployment.mjs",
+    "dev": "next dev --webpack",
+    "prebuild": "node scripts/sync-deployment.mjs",
+    "build": "next build --webpack",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@meshsdk/core": "2.0.1",
+    "next": "16.4.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "tranche-off-chain": "file:../off-chain"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "typescript": "^5.7.0",
+    "vitest": "^3.2.0"
+  }
+}
