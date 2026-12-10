@@ -1,0 +1,672 @@
+import {
+  applyParamsToScript,
+  type BuiltTx,
+  type Data,
+  deserializeAddress,
+  guard,
+  mint,
+  type NetworkInput,
+  networkConfig,
+  output,
+  type PartEntry,
+  type PlutusScript,
+  type RedeemerContext,
+  referenceInput,
+  resolveScriptHash,
+  spend,
+  TxBuilder,
+  type TxWallet,
+  type UTxO,
+  validity,
+} from "@meshsdk/core";
+import {
+  claimParts,
+  slotStart,
+  type VestingDatum,
+  vestingDatumToData,
+  vestingScript,
+  vestingScriptAddress,
+} from "@contracts-library/meshjs";
+
+import {
+  findSettingsUtxo,
+  getTrancheValidator,
+  LANGUAGE_VERSION,
+  type SettingsRef,
+  type TrancheProvider,
+} from "./contract.js";
+import {
+  assertLaunchTerms,
+  type CampaignDatum,
+  campaignDatumToData,
+  campaignIdOf,
+  type Credential,
+  decodeTrancheDatum,
+  decodeVestingDatum,
+  type Milestone,
+  nftName,
+  type PledgeDatum,
+  pledgeDatumToData,
+  redeemers,
+  refundFor,
+  type Reviewer,
+  shareName,
+  type TrancheParams,
+  trancheFor,
+} from "./datum.js";
+import { chainTime, decodeSettings } from "./settings.js";
+
+// Transaction builders for Tranche, one per transition of spec/tranche.md.
+// Each returns the built, UNSIGNED transaction: `await built.sign()` then
+// `await built.submit()` (the wallet signs), or hand `built.tx` to your own
+// signer. Like ./contract.ts, this module has no Node-only dependencies, so a
+// browser frontend can use it with a CIP-30 wallet.
+
+/** How long a transaction stays valid when no deadline cuts it shorter. */
+export const TX_TTL_MS = 10 * 60_000;
+/** Lovelace locked with the campaign NFT for its whole life; returned at close. */
+export const DEFAULT_RESERVE = 5_000_000n;
+/** Lovelace a pledge order carries on top of the pledge; returned with the shares. */
+export const DEFAULT_PLEDGE_DEPOSIT = 2_000_000n;
+/** A fee output below the ledger's min-UTxO is topped up by the payer. */
+export const MIN_FEE_OUTPUT = 1_000_000n;
+/** Most pledge orders one batch folds in, to stay inside the execution budget. */
+export const DEFAULT_BATCH_SIZE = 8;
+/** An output index no transaction has: the fee output when there is no fee. */
+const NO_OUTPUT = 0xffff;
+
+export type Campaign = { utxo: UTxO; datum: CampaignDatum };
+export type PledgeOrder = { utxo: UTxO; datum: PledgeDatum };
+export type Vesting = { utxo: UTxO; datum: VestingDatum };
+
+/** What a creator chooses at launch. Times are POSIX ms. */
+export type LaunchTerms = {
+  goal: bigint;
+  deadline: number;
+  milestones: Milestone[];
+  streamMs: number;
+  reviewer: Reviewer;
+  /** Lovelace locked with the NFT (default `DEFAULT_RESERVE`). */
+  reserve?: bigint;
+};
+
+export type TrancheContractInput = {
+  /** Reads chain state and submits. Give the wallet the same provider object. */
+  provider: TrancheProvider;
+  /** "preview", "preprod", "mainnet", or a devnet's `customNetwork(...)`. */
+  network: NetworkInput;
+  /** The wallet that pays, gets the change, and signs. */
+  wallet: TxWallet;
+  /** The Settings instance holding the protocol parameters. */
+  settings: SettingsRef;
+};
+
+type Value = Record<string, bigint>;
+
+function valueOf(utxo: UTxO): Value {
+  const value: Value = {};
+  for (const { unit, quantity } of utxo.output.amount) {
+    value[unit] = (value[unit] ?? 0n) + BigInt(quantity);
+  }
+  return value;
+}
+
+function addLovelace(value: Value, delta: bigint): Value {
+  return { ...value, lovelace: (value.lovelace ?? 0n) + delta };
+}
+
+/** Order references the way the ledger sorts inputs. */
+function compareRefs(
+  a: { txHash: string; outputIndex: number },
+  b: { txHash: string; outputIndex: number },
+): number {
+  const ha = a.txHash.toLowerCase();
+  const hb = b.txHash.toLowerCase();
+  return ha < hb ? -1 : ha > hb ? 1 : a.outputIndex - b.outputIndex;
+}
+
+const refKey = (r: { txHash: string; outputIndex: number }) => `${r.txHash}#${r.outputIndex}`;
+const utxoRef = (u: UTxO) => ({ txHash: u.input.txHash, outputIndex: u.input.outputIndex });
+
+/** The payment key hash behind an address. */
+export function paymentKeyHash(address: string): string {
+  const { pubKeyHash } = deserializeAddress(address);
+  if (!pubKeyHash) throw new Error(`${address} has no payment key`);
+  return pubKeyHash;
+}
+
+/** A key credential's required signature; script credentials need parts of their own. */
+function authorize(credential: Credential, extra: PartEntry[] | undefined, who: string): PartEntry[] {
+  if (extra !== undefined) return extra;
+  if (credential.kind === "key") return [guard.pubKey({ keyHash: credential.hash })];
+  throw new Error(
+    `The ${who} is a script credential: pass the parts that run it (a withdraw-0), ` +
+      "e.g. from authorizationParts in @contracts-library/meshjs.",
+  );
+}
+
+/** Derive the Tranche script, policy id and address for one Settings instance. */
+export function trancheScript(settings: SettingsRef): {
+  script: PlutusScript;
+  policyId: string;
+  vestingHash: string;
+} {
+  const vesting = vestingScript();
+  const vestingHash = resolveScriptHash(vesting.code, vesting.version);
+  const code = applyParamsToScript(getTrancheValidator(), [
+    settings.policyId,
+    settings.tokenName,
+    vestingHash,
+  ]);
+  return {
+    script: { code, version: LANGUAGE_VERSION },
+    policyId: resolveScriptHash(code, LANGUAGE_VERSION),
+    vestingHash,
+  };
+}
+
+export class TrancheContract {
+  /** The parameterised multivalidator (mint and spend). */
+  readonly script: PlutusScript;
+  /** Policy of campaign NFTs and share tokens (= the script hash). */
+  readonly policyId: string;
+  /** Where campaigns and pledge orders live. */
+  readonly address: string;
+  /** Hash of the contracts-library vesting script tranches stream through. */
+  readonly vestingHash: string;
+  /** Address of that vesting script on this network. */
+  readonly vestingAddress: string;
+  readonly networkId: number;
+
+  private readonly provider: TrancheProvider;
+  private readonly wallet: TxWallet;
+  private readonly settings: SettingsRef;
+  private readonly builder: TxBuilder;
+
+  constructor(input: TrancheContractInput) {
+    this.provider = input.provider;
+    this.wallet = input.wallet;
+    this.settings = input.settings;
+    this.builder = new TxBuilder({ network: input.network, provider: input.provider });
+    this.networkId = networkConfig(input.network).networkId;
+    const { script, policyId, vestingHash } = trancheScript(input.settings);
+    this.script = script;
+    this.policyId = policyId;
+    this.vestingHash = vestingHash;
+    this.address = this.builder.scriptAddress(script);
+    this.vestingAddress = vestingScriptAddress(this.networkId);
+  }
+
+  nftUnit(campaignId: string): string {
+    return this.policyId + nftName(campaignId);
+  }
+
+  shareUnit(campaignId: string): string {
+    return this.policyId + shareName(campaignId);
+  }
+
+  // ------------------------------------------------------------- queries
+
+  private decode(utxo: UTxO) {
+    if (!utxo.output.plutusData) return undefined;
+    try {
+      return decodeTrancheDatum(utxo.output.plutusData, this.networkId);
+    } catch {
+      return undefined; // anyone can send junk to a script address
+    }
+  }
+
+  /** Every live campaign: the UTxOs at the script holding a campaign NFT. */
+  async listCampaigns(): Promise<Campaign[]> {
+    const utxos = await this.provider.fetchAddressUTxOs(this.address);
+    const campaigns: Campaign[] = [];
+    for (const utxo of utxos) {
+      const d = this.decode(utxo);
+      if (d?.kind === "campaign" && valueOf(utxo)[this.nftUnit(d.campaign.campaignId)] === 1n) {
+        campaigns.push({ utxo, datum: d.campaign });
+      }
+    }
+    return campaigns;
+  }
+
+  /** A campaign by id, or undefined once closed (or never launched). */
+  async findCampaign(campaignId: string): Promise<Campaign | undefined> {
+    const utxos = await this.provider.fetchAddressUTxOs(this.address, this.nftUnit(campaignId));
+    for (const utxo of utxos) {
+      const d = this.decode(utxo);
+      if (d?.kind === "campaign" && d.campaign.campaignId === campaignId) {
+        return { utxo, datum: d.campaign };
+      }
+    }
+    return undefined;
+  }
+
+  async getCampaign(campaignId: string): Promise<Campaign> {
+    const campaign = await this.findCampaign(campaignId);
+    if (!campaign) throw new Error(`Campaign ${campaignId} not found at ${this.address}`);
+    return campaign;
+  }
+
+  /** Pending pledge orders, for one campaign or all. */
+  async listPledges(campaignId?: string): Promise<PledgeOrder[]> {
+    const utxos = await this.provider.fetchAddressUTxOs(this.address);
+    const pledges: PledgeOrder[] = [];
+    for (const utxo of utxos) {
+      const d = this.decode(utxo);
+      if (d?.kind === "pledge" && (campaignId === undefined || d.pledge.campaignId === campaignId)) {
+        pledges.push({ utxo, datum: d.pledge });
+      }
+    }
+    return pledges;
+  }
+
+  /** Vesting streams whose beneficiary is `beneficiary` (a key hash). */
+  async listVestings(beneficiary: string): Promise<Vesting[]> {
+    const utxos = await this.provider.fetchAddressUTxOs(this.vestingAddress);
+    const streams: Vesting[] = [];
+    for (const utxo of utxos) {
+      if (!utxo.output.plutusData) continue;
+      try {
+        const datum = decodeVestingDatum(utxo.output.plutusData);
+        if (datum.beneficiary.hash === beneficiary) streams.push({ utxo, datum });
+      } catch {
+        // another protocol's datum
+      }
+    }
+    return streams;
+  }
+
+  /** The Settings UTxO and the protocol parameters it holds. */
+  async readSettings(): Promise<{ utxo: UTxO; params: TrancheParams }> {
+    const utxo = await findSettingsUtxo(this.provider, this.settings);
+    if (!utxo) {
+      throw new Error(
+        `Settings UTxO not found at ${this.settings.address}. Launch it first (\`just settings-init\`).`,
+      );
+    }
+    return { utxo, params: decodeSettings(utxo.output.plutusData!, this.networkId).state.params };
+  }
+
+  /** The wallet's change address and payment key hash. */
+  async walletKey(): Promise<{ address: string; keyHash: string }> {
+    const { changeAddress } = await this.builder.readPayer(this.wallet);
+    return { address: changeAddress, keyHash: paymentKeyHash(changeAddress) };
+  }
+
+  /** Share tokens of a campaign held by the wallet. */
+  async shareBalance(campaignId: string): Promise<bigint> {
+    const { utxos } = await this.builder.readPayer(this.wallet);
+    const unit = this.shareUnit(campaignId);
+    return utxos.reduce((sum, u) => sum + (u.value[unit] ?? 0n), 0n);
+  }
+
+  /** The chain's time, at the start of its slot: a validity bound kept exactly. */
+  async now(): Promise<number> {
+    return slotStart(this.builder, await chainTime(this.provider));
+  }
+
+  // ------------------------------------------------------- shared parts
+
+  private spendCampaign(c: Campaign, data: Data | ((tx: RedeemerContext) => Data)): PartEntry {
+    return spend.plutus({
+      utxo: c.utxo,
+      script: this.script,
+      redeemer: { data },
+      label: "campaign-in",
+    });
+  }
+
+  private continuation(c: Campaign, datum: CampaignDatum, lovelaceDelta = 0n): PartEntry {
+    return output({
+      address: c.utxo.output.address,
+      value: addLovelace(valueOf(c.utxo), lovelaceDelta),
+      datum: { type: "inline", data: campaignDatumToData(datum) },
+      label: "campaign",
+    });
+  }
+
+  private follow(assets: Record<string, bigint>): PartEntry {
+    return mint.plutus({ script: this.script, redeemer: { data: redeemers.follow() }, assets });
+  }
+
+  private build(parts: PartEntry[]): Promise<BuiltTx> {
+    return this.builder.build(parts, { payer: this.wallet });
+  }
+
+  // ---------------------------------------------------------- transitions
+
+  /**
+   * Launch a campaign owned by the wallet: spend a wallet UTxO as the seed,
+   * mint the campaign NFT and lock it with the terms. Returns the campaign id
+   * with the transaction.
+   */
+  async launch(terms: LaunchTerms): Promise<{ built: BuiltTx; campaignId: string }> {
+    const { utxo: settingsUtxo, params } = await this.readSettings();
+    if (params.paused) throw new Error("The protocol is paused: launches are blocked");
+    assertLaunchTerms(terms, params.maxMilestones);
+    const now = await chainTime(this.provider);
+    if (now >= terms.deadline) throw new Error("The fundraising deadline has already passed");
+
+    const { utxos, changeAddress } = await this.builder.readPayer(this.wallet);
+    const seed = utxos[0];
+    if (seed === undefined) throw new Error("No UTxOs found in wallet");
+    const campaignId = campaignIdOf(seed);
+    const datum: CampaignDatum = {
+      campaignId,
+      creator: { kind: "key", hash: paymentKeyHash(changeAddress) },
+      creatorAddress: changeAddress,
+      reviewer: terms.reviewer,
+      goal: terms.goal,
+      deadline: terms.deadline,
+      milestones: terms.milestones,
+      streamMs: terms.streamMs,
+      raised: 0n,
+      released: 0n,
+      pool: 0n,
+      shares: 0n,
+      status: { kind: "fundraising" },
+    };
+    const built = await this.build([
+      spend.pubKey({ utxo: seed, label: "seed" }),
+      mint.plutus({
+        script: this.script,
+        redeemer: { data: (tx) => redeemers.launch(seed, tx.output("campaign")) },
+        assets: { [nftName(campaignId)]: 1n },
+      }),
+      output({
+        address: this.address,
+        value: { lovelace: terms.reserve ?? DEFAULT_RESERVE, [this.nftUnit(campaignId)]: 1n },
+        datum: { type: "inline", data: campaignDatumToData(datum) },
+        label: "campaign",
+      }),
+      referenceInput({ utxo: settingsUtxo, label: "settings" }),
+      validity({ until: Math.min(now + TX_TTL_MS, terms.deadline) }),
+    ]);
+    return { built, campaignId };
+  }
+
+  /**
+   * Place a pledge order: lock `amount` (plus a deposit that comes back with
+   * the shares) at the script. No script runs; a batch folds it in later, and
+   * the backer can cancel it until then.
+   */
+  async pledge(campaignId: string, amount: bigint, deposit = DEFAULT_PLEDGE_DEPOSIT): Promise<BuiltTx> {
+    const { datum: c } = await this.getCampaign(campaignId);
+    if (c.status.kind !== "fundraising") throw new Error("The campaign is no longer fundraising");
+    if ((await chainTime(this.provider)) >= c.deadline) {
+      throw new Error("The fundraising deadline has passed");
+    }
+    const { params } = await this.readSettings();
+    if (amount < params.minPledge) throw new Error(`The minimum pledge is ${params.minPledge} lovelace`);
+    const { address, keyHash } = await this.walletKey();
+    return this.build([
+      output({
+        address: this.address,
+        value: { lovelace: amount + deposit },
+        datum: {
+          type: "inline",
+          data: pledgeDatumToData({
+            campaignId,
+            backer: { kind: "key", hash: keyHash },
+            backerAddress: address,
+            amount,
+          }),
+        },
+        label: "pledge",
+      }),
+    ]);
+  }
+
+  /** Take a pending pledge order back (the backer signs). */
+  async cancelPledge(order: PledgeOrder): Promise<BuiltTx> {
+    return this.build([
+      spend.plutus({
+        utxo: order.utxo,
+        script: this.script,
+        redeemer: { data: redeemers.cancelPledge() },
+        label: "pledge",
+      }),
+      ...authorize(order.datum.backer, undefined, "backer"),
+    ]);
+  }
+
+  /**
+   * Fold pending pledge orders into a campaign (anyone can run this): mint the
+   * shares, send each backer theirs, add the pledges to the campaign.
+   */
+  async batch(campaignId: string, maxOrders = DEFAULT_BATCH_SIZE): Promise<BuiltTx> {
+    const c = await this.getCampaign(campaignId);
+    const { utxo: settingsUtxo, params } = await this.readSettings();
+    if (params.paused) throw new Error("The protocol is paused: batches are blocked");
+    const now = await chainTime(this.provider);
+    if (now >= c.datum.deadline) throw new Error("The fundraising deadline has passed");
+
+    const orders = (await this.listPledges(campaignId))
+      .filter((o) => o.datum.amount >= params.minPledge && valueOf(o.utxo).lovelace! >= o.datum.amount)
+      .sort((a, b) => compareRefs(utxoRef(a.utxo), utxoRef(b.utxo)))
+      .slice(0, maxOrders);
+    if (orders.length === 0) throw new Error("No pending pledge orders to batch");
+    const total = orders.reduce((sum, o) => sum + o.datum.amount, 0n);
+    const shares = this.shareUnit(campaignId);
+    const label = (o: PledgeOrder) => `backer:${refKey(utxoRef(o.utxo))}`;
+    const isOrder = new Set(orders.map((o) => refKey(utxoRef(o.utxo))));
+
+    return this.build([
+      // The validator walks the pledge inputs in ledger order, each paired with
+      // the next index of `backer_outs`; the outputs below follow that order.
+      this.spendCampaign(c, (tx) =>
+        redeemers.batch(
+          tx.output("campaign"),
+          tx.inputs
+            .filter((ref) => isOrder.has(refKey(ref)))
+            .map((ref) => tx.output(`backer:${refKey(ref)}`)),
+        ),
+      ),
+      ...orders.map((o) =>
+        spend.plutus({
+          utxo: o.utxo,
+          script: this.script,
+          redeemer: { data: redeemers.batchPledge() },
+          label: `pledge:${refKey(utxoRef(o.utxo))}`,
+        }),
+      ),
+      this.follow({ [shareName(campaignId)]: total }),
+      this.continuation(
+        c,
+        {
+          ...c.datum,
+          raised: c.datum.raised + total,
+          pool: c.datum.pool + total,
+          shares: c.datum.shares + total,
+        },
+        total,
+      ),
+      ...orders.map((o) =>
+        output({
+          address: o.datum.backerAddress,
+          value: { ...addLovelace(valueOf(o.utxo), -o.datum.amount), [shares]: o.datum.amount },
+          label: label(o),
+        }),
+      ),
+      referenceInput({ utxo: settingsUtxo, label: "settings" }),
+      validity({ until: Math.min(now + TX_TTL_MS, c.datum.deadline) }),
+    ]);
+  }
+
+  /**
+   * After the fundraising deadline (anyone): the campaign becomes active if
+   * it met its goal, else failed.
+   */
+  async finalize(campaignId: string): Promise<BuiltTx> {
+    const c = await this.getCampaign(campaignId);
+    if (c.datum.status.kind !== "fundraising") throw new Error("The campaign is not fundraising");
+    const from = await this.now();
+    if (from <= c.datum.deadline) throw new Error("Fundraising is still open");
+    const status =
+      c.datum.raised >= c.datum.goal ? ({ kind: "active", next: 0 } as const) : ({ kind: "failed" } as const);
+    return this.build([
+      this.spendCampaign(c, (tx) => redeemers.finalize(tx.output("campaign"))),
+      this.continuation(c, { ...c.datum, status }),
+      validity({ from }),
+    ]);
+  }
+
+  /** The creator calls off a campaign that is still fundraising. */
+  async cancel(campaignId: string, creatorParts?: PartEntry[]): Promise<BuiltTx> {
+    const c = await this.getCampaign(campaignId);
+    if (c.datum.status.kind !== "fundraising") throw new Error("The campaign is not fundraising");
+    return this.build([
+      this.spendCampaign(c, (tx) => redeemers.creatorCancel(tx.output("campaign"))),
+      this.continuation(c, { ...c.datum, status: { kind: "failed" } }),
+      ...authorize(c.datum.creator, creatorParts, "creator"),
+    ]);
+  }
+
+  /**
+   * The reviewer approves the next milestone: its tranche (less the protocol
+   * fee) starts streaming to the creator through the contracts-library linear
+   * vesting contract. A committee reviewer passes the parts that spend its
+   * smart wallet with the `Spend` redeemer (`walletSpendParts`).
+   */
+  async approve(campaignId: string, reviewerParts?: PartEntry[]): Promise<BuiltTx> {
+    const c = await this.getCampaign(campaignId);
+    const { utxo: settingsUtxo, params } = await this.readSettings();
+    const t = trancheFor(c.datum, params.feeBps);
+    const milestone = c.datum.milestones[t.next]!;
+    const start = await this.now();
+    const until = Math.min(start + TX_TTL_MS, milestone.deadline);
+    if (until <= start) throw new Error("The milestone's approval deadline has passed");
+    if (t.vested <= 0n) throw new Error("Nothing to release for this milestone");
+
+    const vesting: VestingDatum = {
+      beneficiary: c.datum.creator,
+      locker: c.datum.creator,
+      vesting: [{ policyId: "", assetName: "", total: t.vested }],
+      startTime: start,
+      endTime: start + c.datum.streamMs,
+      recoveryTime: start + c.datum.streamMs + 1,
+    };
+    const reviewer =
+      c.datum.reviewer.kind === "authorizer"
+        ? authorize(c.datum.reviewer.credential, reviewerParts, "reviewer")
+        : (reviewerParts ??
+          (() => {
+            throw new Error("A committee reviewer approves by spending its smart wallet: pass reviewerParts");
+          })());
+
+    return this.build([
+      this.spendCampaign(c, (tx) =>
+        redeemers.approve(
+          tx.output("campaign"),
+          tx.output("vest"),
+          t.fee > 0n ? tx.output("fee") : NO_OUTPUT,
+          start,
+        ),
+      ),
+      this.continuation(
+        c,
+        {
+          ...c.datum,
+          released: t.cumulative,
+          pool: c.datum.pool - t.tranche,
+          status: t.last ? { kind: "completed" } : { kind: "active", next: t.next + 1 },
+        },
+        -t.tranche,
+      ),
+      output({
+        address: this.vestingAddress,
+        value: { lovelace: t.vested },
+        datum: { type: "inline", data: vestingDatumToData(vesting) },
+        label: "vest",
+      }),
+      t.fee > 0n &&
+        output({
+          address: params.feeAddress,
+          value: { lovelace: t.fee > MIN_FEE_OUTPUT ? t.fee : MIN_FEE_OUTPUT },
+          label: "fee",
+        }),
+      ...reviewer,
+      referenceInput({ utxo: settingsUtxo, label: "settings" }),
+      validity({ from: start, until }),
+    ]);
+  }
+
+  /**
+   * Fail an active campaign: the reviewer rejects the next milestone, or,
+   * once its deadline has passed, anyone does (`overdue`, the default then).
+   */
+  async reject(campaignId: string, reviewerParts?: PartEntry[]): Promise<BuiltTx> {
+    const c = await this.getCampaign(campaignId);
+    if (c.datum.status.kind !== "active") throw new Error("The campaign is not active");
+    const milestone = c.datum.milestones[c.datum.status.next]!;
+    const from = await this.now();
+    const overdue = from > milestone.deadline;
+    let auth: PartEntry[] = [];
+    if (!overdue) {
+      if (c.datum.reviewer.kind === "authorizer") {
+        auth = authorize(c.datum.reviewer.credential, reviewerParts, "reviewer");
+      } else if (reviewerParts) {
+        auth = reviewerParts;
+      } else {
+        throw new Error("Before the milestone deadline only the committee can reject: pass reviewerParts");
+      }
+    }
+    return this.build([
+      this.spendCampaign(c, (tx) => redeemers.reject(tx.output("campaign"))),
+      this.continuation(c, { ...c.datum, status: { kind: "failed" } }),
+      ...auth,
+      overdue && validity({ from }),
+    ]);
+  }
+
+  /**
+   * Burn `burn` shares (default: all the wallet holds) of a failed campaign
+   * for their pro-rata part of what was not released.
+   */
+  async refund(campaignId: string, burn?: bigint): Promise<{ built: BuiltTx; payout: bigint }> {
+    const c = await this.getCampaign(campaignId);
+    if (c.datum.status.kind !== "failed") throw new Error("Refunds open only once a campaign has failed");
+    const unit = this.shareUnit(campaignId);
+    const { utxos } = await this.builder.readPayer(this.wallet);
+    const holding = utxos.filter((u) => (u.value[unit] ?? 0n) > 0n);
+    const balance = holding.reduce((sum, u) => sum + u.value[unit]!, 0n);
+    const burned = burn ?? balance;
+    if (burned <= 0n || burned > balance) throw new Error(`The wallet holds ${balance} shares`);
+    const payout = refundFor(c.datum, burned);
+    const built = await this.build([
+      this.spendCampaign(c, (tx) => redeemers.refund(tx.output("campaign"))),
+      ...holding.map((u) => spend.pubKey({ utxo: u })),
+      this.follow({ [shareName(campaignId)]: -burned }),
+      this.continuation(
+        c,
+        { ...c.datum, pool: c.datum.pool - payout, shares: c.datum.shares - burned },
+        -payout,
+      ),
+    ]);
+    return { built, payout };
+  }
+
+  /** The creator burns the NFT of a finished campaign and takes back the reserve. */
+  async close(campaignId: string, creatorParts?: PartEntry[]): Promise<BuiltTx> {
+    const c = await this.getCampaign(campaignId);
+    return this.build([
+      this.spendCampaign(c, redeemers.close()),
+      this.follow({ [nftName(campaignId)]: -1n }),
+      ...authorize(c.datum.creator, creatorParts, "creator"),
+    ]);
+  }
+
+  /**
+   * Claim what has vested of a tranche stream (the creator signs). Built with
+   * the contracts-library `claimParts`.
+   */
+  async claim(stream: Vesting): Promise<BuiltTx> {
+    return this.build(
+      claimParts({
+        vestingUtxo: stream.utxo,
+        datum: stream.datum,
+        validFrom: await this.now(),
+      }),
+    );
+  }
+}
