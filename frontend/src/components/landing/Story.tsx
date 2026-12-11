@@ -4,7 +4,7 @@
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 
 import { EXAMPLE } from "@/lib/example";
-import { ada, milestoneName, splitPledge } from "@/lib/view";
+import { ada, durationOf, milestoneName, splitPledge } from "@/lib/view";
 
 const STEPS = ["Pledge", "Goal reached", "Review", "Payout", "If it goes wrong"];
 
@@ -31,7 +31,7 @@ export function Story({ feeBps }: { feeBps: number }) {
   const w = c.milestones.map((m) => m.bps);
   const mine = splitPledge(c, 100_000_000n);
   const firstPart = (BigInt(c.goal) * BigInt(w[0]!)) / 10_000n;
-  const days = Math.round(c.streamMs / 86_400_000);
+  const days = durationOf(c.streamMs);
   const bar = (states: ("" | "paid" | "back")[], fills: number[]) => (
     <div className="mini-bar">
       {w.map((bps, i) => (
@@ -163,7 +163,7 @@ export function Story({ feeBps }: { feeBps: number }) {
                 </div>
                 {bar(["paid", "", ""], [1, 1, 1])}
                 <div className="g-row">
-                  {ada(firstPart)}, evenly over {days} days<span className="ck">✓</span>
+                  {ada(firstPart)}, evenly over {days}<span className="ck">✓</span>
                 </div>
                 <div className="g-row">
                   {feeBps / 100}% to Tranche, only on what is paid<span className="ck">✓</span>

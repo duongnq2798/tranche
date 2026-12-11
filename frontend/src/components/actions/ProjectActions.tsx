@@ -7,7 +7,7 @@ import { HoldButton } from "@/components/HoldButton";
 import { TxStatus } from "@/components/bits";
 import { useTx } from "@/lib/client/tx";
 import { useWallet } from "@/lib/client/wallet";
-import { ada, type CampaignView, milestoneName, parseAda, phaseOf, refundOf, splitPledge } from "@/lib/view";
+import { ada, type CampaignView, durationOf, milestoneName, parseAda, phaseOf, refundOf, splitPledge } from "@/lib/view";
 
 import { ActionButton } from "./ActionButton";
 import { ConnectInline } from "./Connect";
@@ -234,7 +234,7 @@ function ReviewBox({ c, overdue, isReviewer, connected }: { c: CampaignView; ove
   const tranche = (raised * BigInt(cum)) / 10_000n - BigInt(c.released);
   const fee = (tranche * BigInt(c.feeBps)) / 10_000n;
   const decision = () => ({ note: note.trim() || undefined, evidence: evidence.trim() || undefined });
-  const days = Math.round(c.streamMs / 86_400_000);
+  const days = durationOf(c.streamMs);
 
   if (overdue) {
     return (
@@ -271,7 +271,7 @@ function ReviewBox({ c, overdue, isReviewer, connected }: { c: CampaignView; ove
         </li>
         <li>
           <span>Paid out over</span>
-          <b>{days} days</b>
+          <b>{days}</b>
         </li>
         <li>
           <span>If rejected, back to backers</span>
@@ -293,7 +293,7 @@ function ReviewBox({ c, overdue, isReviewer, connected }: { c: CampaignView; ove
           </label>
           <ActionButton
             label="Approve"
-            confirm={`Approving pays ${ada(tranche - fee)} to the creator over ${days} days. It cannot be undone.`}
+            confirm={`Approving pays ${ada(tranche - fee)} to the creator over ${days}. It cannot be undone.`}
             build={async () => (await w.contract()).approve(c.id, undefined, decision())}
             done="Approved. The payout has started."
           />
@@ -326,6 +326,19 @@ function RefundBox({ c, connected }: { c: CampaignView; connected: boolean }) {
   }, [c.id, connected, w]);
   useEffect(load, [load]);
   const payout = shares ? refundOf(c, shares) : 0n;
+  if (c.pool === "0") {
+    return (
+      <>
+        <div className="kicker">Payouts ended</div>
+        <p className="letter" style={{ fontSize: 26 }}>
+          Every backer has taken back their share.
+        </p>
+        <p className="small muted" style={{ margin: 0 }}>
+          Nothing is left in this project. What was paid before it stopped stays with the creator.
+        </p>
+      </>
+    );
+  }
   return (
     <>
       <div className="kicker">Payouts ended</div>

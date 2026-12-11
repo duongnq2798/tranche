@@ -6,7 +6,7 @@ import { ProjectActions } from "@/components/actions/ProjectActions";
 import { ChainProblem } from "@/components/ChainProblem";
 import { PhaseTag, TrancheBar, Untrusted } from "@/components/bits";
 import { explorerAddress, explorerTx } from "@/lib/config";
-import { ada, approvedCount, dateOf, milestoneName, percentRaised, phaseOf, relTime, segmentsOf, selfReviewed, titleOf } from "@/lib/view";
+import { ada, approvedCount, dateOf, durationOf, milestoneName, percentRaised, phaseOf, relTime, segmentsOf, selfReviewed, titleOf } from "@/lib/view";
 import { lastDecision, readCampaign } from "@/server/campaigns";
 import { network } from "@/server/provider";
 
@@ -141,8 +141,7 @@ export default async function Project({ params }: Props) {
                 })}
               </ol>
               <p className="small muted">
-                {approved} of {c.milestones.length} parts approved. Each approved part is paid out evenly over {Math.round(c.streamMs / 86_400_000)}{" "}
-                days. Tranche keeps {c.feeBps / 100}% of each payout.
+                {approved} of {c.milestones.length} parts approved. Each approved part is paid out evenly over {durationOf(c.streamMs)}. Tranche keeps {c.feeBps / 100}% of each payout.
               </p>
             </section>
 

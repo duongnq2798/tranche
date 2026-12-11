@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ada, approvedCount, type CampaignView, parseAda, phaseOf, refundOf, segmentsOf, selfReviewed, splitPledge } from "./view";
+import { ada, approvedCount, type CampaignView, durationOf, parseAda, phaseOf, refundOf, segmentsOf, selfReviewed, splitPledge } from "./view";
 
 const base: CampaignView = {
   id: "ab".repeat(28),
@@ -96,5 +96,13 @@ describe("phases and money", () => {
     expect(selfReviewed({ creatorKey: "aa", reviewer })).toBe(true);
     expect(selfReviewed({ creatorKey: "bb", reviewer })).toBe(false);
     expect(selfReviewed({ creatorKey: "aa", reviewer: { kind: "committee", policy: "aa" } })).toBe(false);
+  });
+
+  it("says how long a payout streams, in a unit a person reads", () => {
+    expect(durationOf(30 * 86_400_000)).toBe("30 days");
+    expect(durationOf(86_400_000)).toBe("1 day");
+    expect(durationOf(6 * 3_600_000)).toBe("6 hours");
+    expect(durationOf(3 * 60_000)).toBe("3 minutes");
+    expect(durationOf(1_000)).toBe("1 minute");
   });
 });

@@ -210,3 +210,11 @@ export const PHASE_TONE: Record<Phase, "" | "live" | "paid" | "back"> = {
 export function selfReviewed(c: Pick<CampaignView, "creatorKey" | "reviewer">): boolean {
   return c.reviewer.kind !== "committee" && c.reviewer.hash === c.creatorKey;
 }
+
+/** A stream length in words: "30 days", "1 day", "6 hours", "3 minutes". */
+export function durationOf(ms: number): string {
+  const unit = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+  if (ms >= 86_400_000) return unit(Math.round(ms / 86_400_000), "day");
+  if (ms >= 3_600_000) return unit(Math.round(ms / 3_600_000), "hour");
+  return unit(Math.max(1, Math.round(ms / 60_000)), "minute");
+}
