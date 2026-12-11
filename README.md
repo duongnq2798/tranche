@@ -1,21 +1,37 @@
 # Tranche
 
-Milestone escrow for crowdfunding on Cardano. Backers pledge to a project; the money is locked by a smart contract and released to the creator one milestone at a time, only after a reviewer named at launch approves it. If the goal is missed, a milestone is rejected, or a review is late, every backer takes back their share of what was not paid.
+**Back the work, not the promise.** Tranche is crowdfunding where the money is paid out one milestone at a time. Backers' ADA stays in a Cardano smart contract. The creator receives each part only after a reviewer, named before anyone pledges, approves that milestone. If the goal is missed, a milestone is rejected, or a review is late, every backer takes back their share of what was not paid.
 
-- **Live app (preprod):** https://tranche-bay.vercel.app
-- **Specification:** [spec/tranche.md](spec/tranche.md)
-- **Docs:** [design](docs/DESIGN.md) · [security review](docs/SECURITY_REVIEW.md) · [testing report](docs/TESTING_REPORT.md) · [self-assessment](docs/SELF_ASSESSMENT.md) · [business model](docs/BUSINESS.md) · [pitch (PDF)](pitch/Tranche-pitch.pdf)
-- **Built with:** Aiken, MeshJS and IOG's [contracts-library](https://github.com/input-output-hk/contracts-library) (Settings, linear vesting, smart wallet), scaffolded by [cardano-init](https://github.com/input-output-hk/cardano-init).
+**Try it:** https://tranche-bay.vercel.app (Cardano preprod, test ADA only)
 
-## Team
+![A finished project on Tranche: both milestones approved and paid](pitch/shots/project-paid.png)
 
-| Member | GitHub |
-|---|---|
-| Nguyễn Quốc Dương | [@duongnq2798](https://github.com/duongnq2798) |
+## Why
 
-## Deployed on preprod
+On most crowdfunding platforms the creator receives everything when the campaign ends. If the work stalls a month later, backers have no way back. The usual fix is an escrow agent or a multisig, which still means someone holds all the money and has to act on time.
 
-Every value below can be checked on [preprod Cardanoscan](https://preprod.cardanoscan.io). The Tranche script is parameterised by the Settings instance, so these hashes belong to this deployment only (`off-chain/deployments/preprod.json`, built from `blueprint/plutus.json` with contracts-library 0.2.0).
+Tranche puts the rules in the contract instead:
+
+- money leaves only by milestone, and only the share each milestone was given at launch;
+- a reviewer who disappears can only end a project, never trap the money;
+- refunds need nobody's permission;
+- the fee (1% of each approved payout) is fixed per project and capped at 5% by the contract. A project that fails pays nothing.
+
+## Try it in five minutes
+
+You need a Cardano wallet in your browser and some free test ADA. Nothing here has real value.
+
+1. **Install a wallet** such as [Lace](https://www.lace.io) or [Eternl](https://eternl.io), and create a new wallet.
+2. **Switch it to preprod**, the Cardano test network (in Lace: Settings → Network → Preprod).
+3. **Get test ADA** from the [Cardano faucet](https://docs.cardano.org/cardano-testnets/tools/faucet). Choose *Preprod*, paste your wallet address, and wait a minute.
+4. **Open https://tranche-bay.vercel.app**, press *Connect wallet*, and open the public test project.
+5. **Back it with 5 ADA.** Your wallet shows the transaction before you sign it. The pledge joins the project's pot when the next round of pledges is added; until then you can cancel it.
+
+The site's [Help page](https://tranche-bay.vercel.app/help) answers the common questions: fees, refunds, reviewers, and what happens if something goes wrong. To see how your money is protected and where that protection stops, read [How your money is protected](https://tranche-bay.vercel.app/protection).
+
+## What is live on preprod
+
+Every value can be checked on [preprod Cardanoscan](https://preprod.cardanoscan.io). The Tranche script is bound to its Settings instance, so these hashes belong to this deployment (`off-chain/deployments/preprod.json`, built from `blueprint/plutus.json` with contracts-library 0.2.0).
 
 | What | Value |
 |---|---|
@@ -29,95 +45,102 @@ Every value below can be checked on [preprod Cardanoscan](https://preprod.cardan
 | Linear vesting (contracts-library), script hash | `22de5b9b3db7c2e9f7cef943d5c8a6e667193114328c9676276a8bb1` |
 | Linear vesting script address (released tranches stream from here) | [`addr_test1wq3dukum8kmu960hemu584wg5mnxwxf3zsege9nkya4ghvg0mmkaq`](https://preprod.cardanoscan.io/address/addr_test1wq3dukum8kmu960hemu584wg5mnxwxf3zsege9nkya4ghvg0mmkaq) |
 
-Protocol parameters at launch: not paused, 1% fee on each released tranche, minimum pledge 5 ADA, at most 10 milestones.
+Protocol parameters: not paused, 1% fee on each approved payout, minimum pledge 5 ADA, at most 10 milestones per project.
 
-A public test project runs on this deployment, so the flow can be tried with test ADA: campaign [`7375843109951fe0c1c6d69dec8ae1174c0e55a600fd88516b150001`](https://tranche-bay.vercel.app/p/7375843109951fe0c1c6d69dec8ae1174c0e55a600fd88516b150001), launched in transaction [`5ad84213…`](https://preprod.cardanoscan.io/transaction/5ad84213a265923f452d0330fcaf87d95f297015e58b193aed7ac45bada67587). Its reviewer is the creator's own wallet, which the project page states: it shows the mechanics, not independent review.
+Three projects run on this deployment:
 
-## Run the web app
+| Project | What happened |
+|---|---|
+| [A public test project](https://tranche-bay.vercel.app/p/7375843109951fe0c1c6d69dec8ae1174c0e55a600fd88516b150001) | Open for pledges, so anyone can try the flow. Its reviewer is the creator's own wallet, and the page says so. |
+| [A project that delivers](https://tranche-bay.vercel.app/p/a58e78b1c644d68113510c52e750b40dc1ac44eddddcf8c4a73a0001) | Two backers, 110 ADA. Both milestones approved; the creator was paid in two streams. |
+| [A project that stops halfway](https://tranche-bay.vercel.app/p/d87e65447d3d67096572130609c0a2b8dcdb6755c4eb53abd10d0001) | First milestone paid, second rejected. The backers took back the other 60 ADA, 18 and 42 ADA, in proportion to their pledges. |
+
+Every transaction of those runs is listed in the [testing report](docs/TESTING_REPORT.md).
+
+## Team
+
+| Member | Role | GitHub |
+|---|---|---|
+| Nguyễn Quốc Dương | Everything: contract, transaction library, web app, deployment, docs | [@duongnq2798](https://github.com/duongnq2798) |
+
+## Run it yourself
+
+### What you need
+
+- [just](https://just.systems) 1.37 or newer, Node.js 22 or newer, and [Aiken](https://aiken-lang.org) 1.1.24.
+- For the end-to-end test only: [Yaci DevKit](https://devkit.yaci.xyz) (`npm install -g @bloxbean/yaci-devkit`). It runs on Linux and macOS; on Windows use WSL2.
+
+### Build and test
 
 ```bash
-cp frontend/.env.example frontend/.env.local   # add a Blockfrost, Demeter or Koios preprod key
+just build    # contract first (it writes blueprint/plutus.json), then the library and the web app
+just test     # contract tests, library tests, web app tests, then the end-to-end test on a local devnet
+```
+
+The end-to-end test starts a throwaway Yaci devnet, runs two full projects through it (one completes, one fails and refunds), and shuts it down. Without Yaci DevKit installed it is skipped; set `CARDANO_INIT_REQUIRE_DEVNET=1` to make a skip fail instead.
+
+### The web app
+
+```bash
+cp frontend/.env.example frontend/.env.local   # then fill in ONE chain provider (see below)
 just frontend                                  # http://localhost:3000
 ```
 
-The key stays on the server; the browser reaches the chain only through the app's `/api/chain` proxy. Connect a CIP-30 wallet (Lace, Eternl, …) set to preprod.
+Any one of these works as the chain provider for preprod:
 
-## Architecture
+- a [Blockfrost](https://blockfrost.io) project id (`BLOCKFROST_PROJECT_ID`);
+- a [Demeter](https://demeter.run) Blockfrost port key (`DEMETER_API_KEY`);
+- a [Koios](https://koios.rest) token (`KOIOS_TOKEN`). Leave the token empty and set `KOIOS_URL=https://preprod.koios.rest/api/v1` to use Koios's free public tier.
 
-```
-tranche/
-├── Justfile                    # Task orchestration
-├── AGENTS.md                   # Guidance for AI coding agents (CLAUDE.md imports it)
-├── on-chain/                   # Aiken
-├── off-chain/                  # MeshJS (TypeScript)
-├── devnet/                     # Yaci DevKit (TypeScript)
-├── frontend/                   # Next.js web app (imports off-chain as a library)
-├── blueprint/                  # CIP-57 Plutus blueprint (drop or build plutus.json here)
-├── spec/                       # Protocol specification (plain Markdown)
-├── docs/                       # Design, security review, testing report, business model
-└── README.md
-```
+The key stays on the server. The browser reaches the chain only through the app's `/api/chain` route, which accepts a short list of read, evaluate and submit calls.
 
-## Quick Start
+### The command line
+
+Everything the web app does can also be done from `off-chain/`, with a wallet mnemonic and a provider key in `off-chain/.env.local` (`MNEMONIC`, `DEMETER_API_KEY`):
 
 ```bash
-just build    # Build all components (on-chain first, so the blueprint exists)
-just test     # Build the blueprint, then run every component's tests in order
-just clean    # Remove build artifacts
+just -f off-chain/Justfile dev                              # status: deployment, parameters, live projects
+just -f off-chain/Justfile launch 100 60 4000,6000 30       # goal 100 ADA, 60 minutes to raise, 40% / 60%, a milestone every 30 minutes
+just -f off-chain/Justfile pledge <project-id> 10           # pledge 10 ADA
+just -f off-chain/Justfile campaign batch <project-id>      # add waiting pledges to the pot (anyone can)
+just -f off-chain/Justfile campaign approve <project-id>    # as the reviewer
+just -f off-chain/Justfile claim                            # as the creator: collect what has streamed
+just -f off-chain/Justfile settings-init 3600000            # deploy your own Settings instance (1 hour change delay)
 ```
 
-## Development
+## How it is built
 
-`build`, `test`, and `clean` run from the top level. Some components also expose a long-running `dev` — a watch mode, a local devnet, or a REPL. Not every component has one (it's optional), so check with `just -f <dir>/Justfile --list` and run it directly, e.g. `just -f <dir>/Justfile dev`.
+| Folder | What is in it |
+|---|---|
+| `on-chain/` | The Aiken validator: one script holds every project and pledge, and mints the project NFTs and backers' share tokens. |
+| `off-chain/` | A TypeScript library (MeshJS) that builds every transaction, plus a command line. The web app uses the same library. |
+| `frontend/` | The Next.js web app. |
+| `devnet/` | The local Yaci devnet used by the end-to-end test. |
+| `spec/` | The protocol specification: every rule the validator enforces. |
+| `docs/` | Design, security review, testing report, self-assessment and business model. |
+| `pitch/` | The pitch deck. |
 
-When a component provisions a local devnet, its `dev` writes the connection details into `.env` and the off-chain component connects to it automatically; with no local devnet it falls back to Demeter's Blockfrost-compatible API (needs `DEMETER_API_KEY`). You never wire this by hand — it follows the presence of `INDEXER_URL` in `.env`.
+Tranche uses three contracts from IOG's [contracts-library](https://github.com/input-output-hk/contracts-library):
 
-## On-chain: Aiken
+- **Settings** holds the protocol parameters. A change waits an hour before it applies.
+- **Linear vesting** streams every approved payout.
+- **Smart wallet** lets an M-of-N committee act as a project's reviewer.
 
-The `on-chain/` directory contains the smart contract logic written in Aiken.
+The project was scaffolded with [cardano-init](https://github.com/input-output-hk/cardano-init) (`--contracts-library`, Yaci devnet); its first commit is that scaffold. `AGENTS.md` is cardano-init's guide for coding assistants working in this repository.
 
-```bash
-just build-on-chain
-just test-on-chain
-```
+## Read more
 
-## Off-chain: MeshJS
+- [Specification](spec/tranche.md): actors, tokens, the state machine, and the ten invariants with the tests that cover them.
+- [Design](docs/DESIGN.md): why the system is shaped this way, and its trade-offs.
+- [Security review](docs/SECURITY_REVIEW.md): what was found, how it was fixed, and what remains.
+- [Testing report](docs/TESTING_REPORT.md): every test layer, and every preprod transaction with its size and cost.
+- [Self-assessment](docs/SELF_ASSESSMENT.md): where the project stands, including its gaps.
+- [Business model](docs/BUSINESS.md) and the [pitch deck (PDF)](pitch/Tranche-pitch.pdf).
 
-The `off-chain/` directory contains the transaction building and submission logic written in TypeScript.
+## Status
 
-```bash
-just build-off-chain
-just test-off-chain
-```
+Tranche runs on preprod with test ADA. The contract has 92 tests and an internal security review, but no external audit yet, and contracts-library 0.2.0 is itself pre-release. It is not ready to hold real money. An audit comes before mainnet.
 
-## contracts-library (beta)
+## Credits
 
-Tranche composes three contracts-library pieces. A **Settings** instance holds the protocol parameters (pause flag, fee, minimum pledge, milestone limit); launches and pledge batches read it, and while it is paused they fail. Every approved tranche is paid out through **linear vesting**. A **smart wallet** can act as an M-of-N reviewer committee. The Settings and vesting validators ship precompiled in `@contracts-library/meshjs`, so they are not in `blueprint/plutus.json`.
-
-```bash
-just -f off-chain/Justfile settings-init 3600000   # launch Settings; saves deployments/<network>.json
-just -f off-chain/Justfile launch 100 60 4000,6000 30   # a campaign: goal, minutes, milestone shares, step
-just -f off-chain/Justfile pledge <campaign-id> 10
-just -f off-chain/Justfile campaign batch <campaign-id>
-just -f off-chain/Justfile pause                   # launches and batches now fail
-```
-
-The library is pre-release and not audited: its behavior and script hashes may change between v0.x versions.
-
-## Devnet: Yaci DevKit
-
-The `devnet/` directory runs a local throwaway chain via Yaci DevKit. `just test-integration` spins it up, runs an integration smoke test, and tears it down; `just -f devnet/Justfile dev` starts a persistent devnet that off-chain components connect to automatically (via `.env`).
-
-```bash
-just test-integration
-```
-
-## Network
-
-The active network is controlled by a single variable, `CARDANO_NETWORK` in [`.env`](.env), which every component reads at runtime. This project runs on **preprod**:
-
-```bash
-CARDANO_NETWORK=preprod
-```
-
-Public networks need a provider key: `DEMETER_API_KEY` for the off-chain CLI (in `off-chain/.env.local`), or any key listed in `frontend/.env.example` for the web app.
+Built on [Aiken](https://aiken-lang.org), [MeshJS](https://meshjs.dev), IOG's [contracts-library](https://github.com/input-output-hk/contracts-library) and [cardano-init](https://github.com/input-output-hk/cardano-init), with [Yaci DevKit](https://devkit.yaci.xyz) for local testing. Fonts: Newsreader and Be Vietnam Pro, both under the SIL Open Font License.

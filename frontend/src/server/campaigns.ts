@@ -87,7 +87,7 @@ async function koiosPost(path: string, body: unknown): Promise<unknown> {
   if (!setup.ok || !setup.koios) throw new Error("Koios is not configured");
   const res = await fetch(`${setup.koios.url}/${path}`, {
     method: "POST",
-    headers: { "content-type": "application/json", authorization: `Bearer ${setup.koios.token}` },
+    headers: { "content-type": "application/json", ...(setup.koios.token ? { authorization: `Bearer ${setup.koios.token}` } : {}) },
     body: JSON.stringify(body),
   });
   if (!res.ok) throw new Error(`Koios ${path}: ${res.status}`);

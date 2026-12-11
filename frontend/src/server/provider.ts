@@ -41,7 +41,7 @@ let cached: ChainSetup | undefined;
  *  - BLOCKFROST_PROJECT_ID: a blockfrost.io project id for the network;
  *  - BLOCKFROST_URL: any Blockfrost-compatible endpoint with its auth in the URL;
  *  - DEMETER_API_KEY: a Demeter Blockfrost port key (builds the URL);
- *  - KOIOS_TOKEN (and optionally KOIOS_URL): a Koios token.
+ *  - KOIOS_TOKEN and/or KOIOS_URL: Koios, with a token or on its public tier.
  */
 export function chain(): ChainSetup {
   if (cached) return cached;
@@ -55,20 +55,24 @@ export function chain(): ChainSetup {
   } else if (bfUrl || demeter) {
     const url = bfUrl || `https://${demeter}.cardano-${net}.blockfrost-m1.dmtr.host/api/v0`;
     cached = { ok: true, network: net, kind: "blockfrost", provider: new BlockfrostProvider(url) };
-  } else if (koiosToken) {
-    const url = env("KOIOS_URL") || `https://${net === "mainnet" ? "api" : net}.koios.rest/api/v1`;
-    cached = {
-      ok: true,
-      network: net,
-      kind: "koios",
-      provider: new KoiosProvider(net === "mainnet" ? "api" : net, koiosToken),
-      koios: { url, token: koiosToken },
-    };
+  } else if (koiosToken || env("KOIOS_URL")) {
+    // A Koios token is optional: Koios also serves a small public tier.
+    const custom = env("KOIOS_URL");
+    const url = (koiosToken && custom) || `https://${net === "mainnet" ? "api" : net}.koios.rest/api/v1`;
+    const name = net === "mainnet" ? "api" : net;
+    // Mesh takes either a network name or a full URL as its first argument.
+    // (Mesh always sends a bearer header with a URL, so a custom URL needs a token.)
+    const provider = custom && koiosToken
+      ? new KoiosProvider(custom as never, koiosToken)
+      : koiosToken
+        ? new KoiosProvider(name, koiosToken)
+        : new KoiosProvider(name);
+    cached = { ok: true, network: net, kind: "koios", provider, koios: { url, token: koiosToken } };
   } else {
     cached = {
       ok: false,
       network: net,
-      reason: "No chain provider is set. Add BLOCKFROST_PROJECT_ID, BLOCKFROST_URL, DEMETER_API_KEY or KOIOS_TOKEN to frontend/.env.local.",
+      reason: "No chain provider is set. Add BLOCKFROST_PROJECT_ID, BLOCKFROST_URL, DEMETER_API_KEY, KOIOS_TOKEN or KOIOS_URL to frontend/.env.local.",
     };
   }
   return cached;

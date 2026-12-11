@@ -113,6 +113,8 @@ The project's raised total went from 25 to 65 ADA, read back through the proxy.
 
 The run above is from the fixed build.
 
+**The same path over Koios.** The app also runs on Koios instead of Blockfrost, with no key at all, on Koios's free public tier. A production build started with only `KOIOS_URL=https://preprod.koios.rest/api/v1` set served the project list and pages, and a shorter proxy run went through it: [pledge](https://preprod.cardanoscan.io/transaction/69fd6a4c86357981de4e377cc8d80f403d7da9eb79344554c1afd86d05afc528), [cancel](https://preprod.cardanoscan.io/transaction/32cb27bfce87dcc65806f13cbfb92ea000b409b330ccd9c7742668e11434fe61), [pledge](https://preprod.cardanoscan.io/transaction/57da6d69c5bc8dfa49be645232efeafeeedbb92f839e12329f9f43fdd6364b26) and [batch](https://preprod.cardanoscan.io/transaction/356b73e99c3519cb20c91bb4e31d45d4b5127f1a602b89d567af162b9caec8fc) (`off-chain/deployments/preprod-proxy-check-koios.json`). Before this run the app required a Koios token; it now works without one.
+
 ### Batch size
 
 | Orders in one batch | Size (bytes) | Memory of limit | CPU of limit |

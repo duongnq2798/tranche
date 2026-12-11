@@ -364,3 +364,17 @@ a.sr-only:focus { position: fixed; left: 12px; top: 12px; width: auto; height: a
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition-duration: 120ms !important; transition-delay: 0s !important; }
 }
+
+/* Help page */
+.howto { margin: 0; padding-left: 1.3em; display: grid; gap: 12px; font-size: 16px; line-height: 1.6; }
+.howto li::marker { color: var(--copper-ink); font-weight: 600; }
+.faq { border-bottom: 1px solid var(--hair); }
+.faq summary { cursor: pointer; list-style: none; padding: 16px 32px 16px 0; font-weight: 500; font-size: 17px; position: relative; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: "+"; position: absolute; right: 4px; top: 14px; font-size: 22px; color: var(--ink-2); transition: transform .2s; }
+.faq[open] summary::after { transform: rotate(45deg); }
+.faq summary:focus-visible { outline: 2px solid var(--copper); outline-offset: 2px; border-radius: 6px; }
+.faq-a { padding: 0 0 18px; color: var(--ink-2); font-size: 16px; line-height: 1.6; }
+.faq-a p { margin: 0 0 10px; }
+.faq-a ul { margin: 0 0 10px; padding-left: 1.2em; }
+.faq-a a, .howto a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }

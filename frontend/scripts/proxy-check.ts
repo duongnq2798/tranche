@@ -9,6 +9,9 @@ import { settingsRefFor, TrancheContract } from "tranche-off-chain";
 import { ProxyProvider } from "../src/lib/client/proxy-provider";
 
 const BASE = process.argv[2] ?? "https://tranche-bay.vercel.app";
+// How many pledges to fold into the final batch (the default run used 8).
+const ORDERS = Number(process.argv[3] ?? 8);
+const OUT = process.argv[4] ?? "../off-chain/deployments/preprod-proxy-check.json";
 const CAMPAIGN = "7375843109951fe0c1c6d69dec8ae1174c0e55a600fd88516b150001";
 const realFetch = globalThis.fetch;
 let calls = 0;
@@ -53,8 +56,8 @@ await step("pledge_5", tranche.pledge(CAMPAIGN, 5_000_000n));
 const order = (await tranche.listPledges(CAMPAIGN)).find((o) => o.datum.amount === 5_000_000n);
 if (!order) throw new Error("order not found through the proxy");
 await step("cancel_5", tranche.cancelPledge(order));
-for (let i = 1; i <= 8; i++) await step(`pledge_5_${i}`, tranche.pledge(CAMPAIGN, 5_000_000n));
+for (let i = 1; i <= ORDERS; i++) await step(`pledge_5_${i}`, tranche.pledge(CAMPAIGN, 5_000_000n));
 await step("batch", tranche.batch(CAMPAIGN));
 const after = (await tranche.getCampaign(CAMPAIGN)).datum.raised;
 console.log(`raised ${before} -> ${after}; proxy calls ${calls}`);
-writeFileSync("../off-chain/deployments/preprod-proxy-check.json", JSON.stringify({ app: BASE, campaign: CAMPAIGN, txs: log, raisedBefore: String(before), raisedAfter: String(after), proxyCalls: calls }, null, 2) + "\n");
+writeFileSync(OUT, JSON.stringify({ app: BASE, campaign: CAMPAIGN, txs: log, raisedBefore: String(before), raisedAfter: String(after), proxyCalls: calls }, null, 2) + "\n");

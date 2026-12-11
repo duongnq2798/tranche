@@ -1,0 +1,13 @@
+{
+  "app": "http://127.0.0.1:3419",
+  "campaign": "7375843109951fe0c1c6d69dec8ae1174c0e55a600fd88516b150001",
+  "txs": {
+    "pledge_5": "69fd6a4c86357981de4e377cc8d80f403d7da9eb79344554c1afd86d05afc528",
+    "cancel_5": "32cb27bfce87dcc65806f13cbfb92ea000b409b330ccd9c7742668e11434fe61",
+    "pledge_5_1": "57da6d69c5bc8dfa49be645232efeafeeedbb92f839e12329f9f43fdd6364b26",
+    "batch": "356b73e99c3519cb20c91bb4e31d45d4b5127f1a602b89d567af162b9caec8fc"
+  },
+  "raisedBefore": "65000000",
+  "raisedAfter": "70000000",
+  "proxyCalls": 101
+}

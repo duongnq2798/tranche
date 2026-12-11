@@ -36,6 +36,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               Tranche · on Cardano {config.network} · no trackers, no cookies
             </span>
             <nav aria-label="Footer">
+              <Link href="/help">Help</Link>
               <Link href="/protection">How your money is protected</Link>
               <a href={config.repo} target="_blank" rel="noopener noreferrer">
                 Source code
