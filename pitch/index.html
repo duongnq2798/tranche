@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tranche · pitch</title>
+<!--
+  The pitch deck, one 1920×1080 slide per page. Build the PDF from this folder with
+  a Chromium browser, e.g. Edge on Windows:
+    msedge --headless --no-pdf-header-footer --print-to-pdf=Tranche-pitch.pdf index.html
+  Screenshots in shots/ are of the live app (tranche-bay.vercel.app) on preprod.
+-->
+<style>
+@font-face { font-family: "Newsreader"; src: url("../frontend/public/fonts/newsreader-latin.woff2") format("woff2"); font-weight: 200 800; }
+@font-face { font-family: "Newsreader"; src: url("../frontend/public/fonts/newsreader-vietnamese.woff2") format("woff2"); font-weight: 200 800; unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+1EA0-1EF9, U+20AB; }
+@font-face { font-family: "BVP"; src: url("../frontend/public/fonts/bvp-latin-400.woff2") format("woff2"); font-weight: 400; }
+@font-face { font-family: "BVP"; src: url("../frontend/public/fonts/bvp-latin-500.woff2") format("woff2"); font-weight: 500; }
+@font-face { font-family: "BVP"; src: url("../frontend/public/fonts/bvp-latin-600.woff2") format("woff2"); font-weight: 600; }
+@font-face { font-family: "BVP"; src: url("../frontend/public/fonts/bvp-vietnamese-400.woff2") format("woff2"); font-weight: 400; unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+1EA0-1EF9, U+20AB; }
+@font-face { font-family: "BVP"; src: url("../frontend/public/fonts/bvp-vietnamese-500.woff2") format("woff2"); font-weight: 500; unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+1EA0-1EF9, U+20AB; }
+@font-face { font-family: "BVP"; src: url("../frontend/public/fonts/bvp-vietnamese-600.woff2") format("woff2"); font-weight: 600; unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+1EA0-1EF9, U+20AB; }
+
+:root {
+  --night: #281E15; --night-deep: #1C150F; --cream: #FAF8F6; --cream-2: #F4F0EA; --sand: #E9E3DA;
+  --ink: #281E15; --ink-2: #6B5E52; --on-dark: #ECECE2; --on-dark-2: rgba(236,236,226,.74); --on-dark-3: rgba(236,236,226,.66);
+  --copper: #C0653A; --copper-ink: #A4502A; --paid: #2F6B47; --paid-on-dark: #9FCBA8; --back: #8A5200; --back-on-dark: #F0B86A;
+  --hair: rgba(40,30,21,.12);
+}
+@page { size: 1920px 1080px; margin: 0; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body { font-family: "BVP", system-ui, sans-serif; color: var(--ink); -webkit-print-color-adjust: exact; print-color-adjust: exact; font-feature-settings: "tnum" 0; }
+
+.slide { width: 1920px; height: 1080px; position: relative; overflow: hidden; page-break-after: always; break-after: page; background: var(--cream); padding: 112px 144px 96px; display: flex; flex-direction: column; }
+.slide:last-child { page-break-after: auto; break-after: auto; }
+.dark { background: radial-gradient(1200px 700px at 70% 110%, #5A3420 0%, rgba(90,52,32,0) 70%), linear-gradient(180deg, var(--night-deep), var(--night)); color: var(--on-dark); }
+
+.kicker { font-size: 22px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--copper-ink); margin-bottom: 28px; }
+.dark .kicker { color: var(--back-on-dark); }
+h1, h2 { font-family: "Newsreader", Georgia, serif; font-weight: 380; letter-spacing: -.02em; margin: 0; text-wrap: balance; }
+h1 { font-size: 136px; line-height: .98; }
+h2 { font-size: 76px; line-height: 1.04; max-width: 1500px; }
+.lead { font-size: 34px; line-height: 1.45; color: var(--ink-2); max-width: 1300px; margin: 36px 0 0; text-wrap: pretty; }
+.dark .lead { color: var(--on-dark-2); }
+p { margin: 0; }
+
+.foot { position: absolute; left: 144px; right: 144px; bottom: 52px; display: flex; justify-content: space-between; font-size: 18px; color: var(--ink-2); }
+.dark .foot { color: var(--on-dark-3); }
+.logo { display: inline-flex; align-items: center; gap: 12px; font-weight: 600; letter-spacing: .06em; font-size: 26px; }
+.logo i { display: inline-block; width: 7px; border-radius: 2px; background: currentColor; margin-right: 3px; vertical-align: bottom; }
+
+/* tranche bar */
+.bar { display: flex; gap: 8px; height: 76px; }
+.bar > div { border-radius: 14px; display: flex; align-items: center; padding: 0 22px; font-weight: 600; font-size: 24px; color: #fff; }
+.bar .paid { background: var(--paid); }
+.bar .back { background: transparent; box-shadow: inset 0 0 0 3px var(--back); color: var(--back); }
+.bar .lock { background: var(--sand); color: var(--ink-2); }
+.bar .live { background: var(--copper); }
+.barlabels { display: flex; gap: 8px; margin-top: 14px; font-size: 22px; color: var(--ink-2); }
+
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px; }
+.grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 32px; }
+.card { background: #fff; border-radius: 28px; padding: 40px 40px 44px; box-shadow: 0 1px 0 var(--hair), 0 24px 60px -30px rgba(40,30,21,.25); }
+.card h3 { font-family: "Newsreader", serif; font-weight: 420; font-size: 40px; line-height: 1.1; margin: 0 0 14px; letter-spacing: -.01em; }
+.card p { font-size: 25px; line-height: 1.45; color: var(--ink-2); }
+.num { font-family: "BVP"; font-weight: 600; font-size: 84px; letter-spacing: -.02em; line-height: 1; color: var(--ink); }
+.num small { font-size: 40px; font-weight: 500; color: var(--ink-2); letter-spacing: 0; }
+.step { font-size: 22px; font-weight: 600; color: var(--copper-ink); margin-bottom: 16px; letter-spacing: .06em; }
+
+ul.points { list-style: none; padding: 0; margin: 0; display: grid; gap: 26px; }
+ul.points li { font-size: 32px; line-height: 1.38; padding-left: 44px; position: relative; text-wrap: pretty; }
+ul.points li::before { content: ""; position: absolute; left: 0; top: 17px; width: 18px; height: 4px; border-radius: 2px; background: var(--copper); }
+ul.points li b { font-weight: 600; }
+.muted { color: var(--ink-2); }
+
+.shot { border-radius: 20px; overflow: hidden; box-shadow: 0 1px 0 var(--hair), 0 30px 80px -30px rgba(40,30,21,.45); background: var(--night); }
+.shot img { display: block; width: 100%; height: 560px; object-fit: cover; object-position: top; }
+.cap { font-size: 24px; color: var(--ink-2); margin-top: 20px; line-height: 1.4; }
+.cap b { color: var(--ink); font-weight: 600; }
+
+table { border-collapse: collapse; width: 100%; font-size: 27px; }
+td, th { text-align: left; padding: 20px 0; border-bottom: 1px solid var(--hair); white-space: nowrap; }
+td + td, th + th { padding-left: 28px; }
+th { font-size: 20px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
+td.r, th.r { text-align: right; }
+.hash { font-family: ui-monospace, Consolas, monospace; font-size: 20px; color: var(--ink-2); }
+.pill { display: inline-block; padding: 8px 18px; border-radius: 999px; background: var(--cream-2); box-shadow: inset 0 0 0 1px var(--hair); font-size: 22px; font-weight: 500; margin: 0 10px 10px 0; }
+.dark .pill { background: rgba(236,236,226,.08); box-shadow: inset 0 0 0 1px rgba(236,236,226,.18); color: var(--on-dark); }
+.road { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; margin-top: 52px; position: relative; }
+.road::before { content: ""; position: absolute; left: 0; right: 0; top: 13px; height: 3px; background: var(--sand); }
+.road > div { position: relative; padding-right: 36px; }
+.road .dot { width: 30px; height: 30px; border-radius: 50%; background: var(--cream); box-shadow: inset 0 0 0 4px var(--copper); margin-bottom: 26px; position: relative; }
+.road .done .dot { background: var(--paid); box-shadow: none; }
+.road h3 { font-size: 24px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--copper-ink); margin: 0 0 14px; }
+.road .done h3 { color: var(--paid); }
+.road p { font-size: 27px; line-height: 1.45; }
+.risks .card { padding: 30px 34px 32px; }
+.risks .card p { font-size: 23px; }
+</style>
+</head>
+<body>
+
+<!-- 1 · Cover -->
+<section class="slide dark">
+  <div class="logo"><span><i style="height:12px;opacity:.55"></i><i style="height:18px;opacity:.75"></i><i style="height:24px"></i></span>TRANCHE</div>
+  <div style="margin-top:auto;margin-bottom:auto">
+    <div class="kicker">Milestone escrow for crowdfunding on Cardano</div>
+    <h1>Back the work,<br>not the promise.</h1>
+    <p class="lead" style="max-width:1220px">Backers' money stays in a Cardano contract and reaches the creator one approved milestone at a time. If the work stops, backers take back what was not paid. No one in the middle holds the money.</p>
+  </div>
+  <div class="foot"><span>Nguyễn Quốc Dương · Cardano DevX hackathon, December 2026</span><span>tranche-bay.vercel.app · github.com/duongnq2798/tranche</span></div>
+</section>
+
+<!-- 2 · Problem -->
+<section class="slide">
+  <div class="kicker">The problem</div>
+  <h2>Crowdfunding asks backers to pay everything on day one, then hope.</h2>
+  <div class="grid2" style="margin-top:72px;align-items:start">
+    <ul class="points">
+      <li>The creator receives <b>the whole sum</b> when the campaign ends.</li>
+      <li>If the work stalls in month two, <b>backers have no way back.</b></li>
+      <li>Escrow today means a person or a multisig <b>holding all of it</b>, and acting on time.</li>
+      <li>Grant programmes already pay by milestone, <b>by hand,</b> with spreadsheets and trust.</li>
+    </ul>
+    <div class="card" style="background:var(--night);color:var(--on-dark)">
+      <div class="num" style="color:var(--on-dark)">43.8<small style="color:var(--on-dark-2)"> / 100</small></div>
+      <p style="color:var(--on-dark-2);margin-top:22px;font-size:27px">Cardano's score for <b style="color:var(--on-dark)">multisig &amp; treasury</b> tooling in the AlphaGrowth DeFi audit cited at this hackathon's kickoff, one of its weakest categories.</p>
+      <p style="color:var(--on-dark-3);margin-top:22px;font-size:22px">Holding shared money under rules is a measured gap on Cardano.</p>
+    </div>
+  </div>
+  <div class="foot"><span>Tranche</span><span>2</span></div>
+</section>
+
+<!-- 3 · How it works -->
+<section class="slide">
+  <div class="kicker">How it works</div>
+  <h2>Money moves only when a milestone is approved.</h2>
+  <div style="margin-top:56px">
+    <div class="step" style="color:var(--ink-2);letter-spacing:.04em;font-weight:500;font-size:22px">Example · solar kits for 40 village schools, three milestones</div>
+    <div class="bar"><div class="paid" style="flex:30">Paid · 30%</div><div class="paid" style="flex:30">Paid · 30%</div><div class="back" style="flex:40">Returned to backers · 40%</div></div>
+    <div class="barlabels"><span style="flex:30">Panels bought: approved</span><span style="flex:30">10 schools lit: approved</span><span style="flex:40">All 40 lit: rejected, so backers take it back</span></div>
+  </div>
+  <div class="grid4" style="margin-top:48px">
+    <div class="card"><div class="step">1 · BACK</div><h3>Pledge from 5&nbsp;ADA</h3><p>The pledge is locked in the contract, not sent to the creator.</p></div>
+    <div class="card"><div class="step">2 · REVIEW</div><h3>A named reviewer</h3><p>Fixed at launch. Approves or rejects each milestone before its deadline.</p></div>
+    <div class="card"><div class="step">3 · GET PAID</div><h3>Streamed, in parts</h3><p>Each approved part streams to the creator through on-chain vesting.</p></div>
+    <div class="card"><div class="step">4 · REFUND</div><h3>Pro rata, permissionless</h3><p>Goal missed, milestone rejected or review late: backers take back what was not paid.</p></div>
+  </div>
+  <div class="foot"><span>Tranche</span><span>3</span></div>
+</section>
+
+<!-- 4 · Product -->
+<section class="slide">
+  <div class="kicker">The product, live on preprod</div>
+  <h2>Two real projects, two endings.</h2>
+  <div class="grid2" style="margin-top:56px">
+    <div><div class="shot"><img src="shots/project-paid.png" alt="A project page: both milestones paid"></div>
+      <p class="cap"><b>A project that delivered.</b> Two backers, 110 ADA. The reviewer approved both parts; the creator was paid in two streams.</p></div>
+    <div><div class="shot"><img src="shots/project-back.png" alt="A project page: first part paid, the rest returned"></div>
+      <p class="cap"><b>A project that stopped.</b> Part one paid, part two rejected. The backers took back the other 60 ADA, exactly in proportion.</p></div>
+  </div>
+  <div class="foot"><span>tranche-bay.vercel.app</span><span>4</span></div>
+</section>
+
+<!-- 5 · Trust -->
+<section class="slide">
+  <div class="kicker">Why it can be trusted</div>
+  <h2>Rules the ledger enforces, not promises.</h2>
+  <div class="grid2" style="margin-top:64px;grid-template-columns:1.25fr 1fr;align-items:start">
+    <ul class="points">
+      <li>A reviewer who disappears can only <b>end</b> a campaign, never trap the money.</li>
+      <li>Protocol settings can never <b>reprice or freeze</b> money already raised: the fee is fixed per campaign at launch.</li>
+      <li>The fee is <b>capped at 5%</b> by the contract itself.</li>
+      <li>Refunds need <b>nobody's permission.</b></li>
+    </ul>
+    <div>
+      <div class="card">
+        <div class="step">BUILT ON IOG CONTRACTS-LIBRARY</div>
+        <p style="color:var(--ink);font-size:27px;line-height:1.5"><b>Settings</b> for protocol parameters, with a delay before any change.<br><b>Linear vesting</b> for every payout.<br><b>Smart wallet</b> for an M-of-N reviewer committee.</p>
+      </div>
+      <div class="grid3" style="margin-top:36px;gap:24px">
+        <div><div class="num" style="font-size:64px">92</div><p class="muted" style="font-size:22px;margin-top:8px">validator tests</p></div>
+        <div><div class="num" style="font-size:64px">7</div><p class="muted" style="font-size:22px;margin-top:8px">review findings fixed</p></div>
+        <div><div class="num" style="font-size:64px">e2e</div><p class="muted" style="font-size:22px;margin-top:8px">on a devnet and on preprod</p></div>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>Internal review only; an external audit comes before mainnet</span><span>5</span></div>
+</section>
+
+<!-- 6 · Proof -->
+<section class="slide">
+  <div class="kicker">Proof on preprod</div>
+  <h2>Every action, on a real ledger, with four separate wallets.</h2>
+  <div class="grid3" style="margin-top:72px;row-gap:56px">
+    <div><div class="num">20</div><p class="muted" style="font-size:26px;margin-top:14px">transactions: launch, pledge, cancel, batch, finalize, approve, claim, reject, refund</p></div>
+    <div><div class="num">110<small> ADA</small></div><p class="muted" style="font-size:26px;margin-top:14px">paid to a creator in two approved parts, each streamed</p></div>
+    <div><div class="num">18 · 42<small> ADA</small></div><p class="muted" style="font-size:26px;margin-top:14px">returned to two backers after a rejection, exactly 30:70 like their pledges</p></div>
+    <div><div class="num">8</div><p class="muted" style="font-size:26px;margin-top:14px">pledges folded into one transaction, using 17.7% of the memory limit</p></div>
+    <div><div class="num">~0.6<small> ADA</small></div><p class="muted" style="font-size:26px;margin-top:14px">network fee per Tranche action; 0.17 ADA to place a pledge</p></div>
+    <div><div class="num">0</div><p class="muted" style="font-size:26px;margin-top:14px">servers or databases holding money or data. Project text lives in transaction metadata.</p></div>
+  </div>
+  <div class="foot"><span>Every hash: docs/TESTING_REPORT.md</span><span>6</span></div>
+</section>
+
+<!-- 7 · Business model -->
+<section class="slide">
+  <div class="kicker">How Tranche makes money</div>
+  <h2>1% of the money that actually reaches a creator.</h2>
+  <div class="grid2" style="margin-top:56px;grid-template-columns:.9fr 1.1fr;align-items:start">
+    <ul class="points">
+      <li><b>Who pays:</b> the creator, on each approved part, in the same transaction as the payout.</li>
+      <li><b>A failed project pays nothing,</b> so backers' refunds are never cut by a fee.</li>
+      <li>Fixed in each campaign at launch, <b>capped at 5%</b> by the contract. No invoicing, no custody.</li>
+    </ul>
+    <div class="card" style="padding:28px 44px 20px">
+      <table>
+        <tr><th>Illustration</th><th class="r">Raised</th><th class="r">Fee at 1%</th></tr>
+        <tr><td>A community project</td><td class="r">5,000 ADA</td><td class="r"><b>50 ADA</b></td></tr>
+        <tr><td>A dev-tool grant round</td><td class="r">100,000 ADA</td><td class="r"><b>1,000 ADA</b></td></tr>
+        <tr><td style="border:0">50 projects a month</td><td class="r" style="border:0">500,000 ADA</td><td class="r" style="border:0"><b>5,000 ADA / mo</b></td></tr>
+      </table>
+      <p class="muted" style="font-size:20px;margin-top:6px">Illustrations of the mechanism, not forecasts.</p>
+    </div>
+  </div>
+  <div style="margin-top:44px">
+    <div class="step">NEXT REVENUE</div>
+    <span class="pill">Reviewer marketplace: a share of reviewers' fees</span><span class="pill">Hosted batching and notifications</span><span class="pill">White-label payouts for grant programmes and DAOs</span>
+  </div>
+  <div class="foot"><span>Tranche</span><span>7</span></div>
+</section>
+
+<!-- 8 · Market and go to market -->
+<section class="slide">
+  <div class="kicker">Who it is for, and how we reach them</div>
+  <h2>Start where milestone payment is already the habit.</h2>
+  <div class="grid3" style="margin-top:72px">
+    <div class="card"><div class="step">FIRST</div><h3>Cardano builders</h3><p>Open-source and dev-tool teams who already raise from their community and apply for grants, starting with teams from this hackathon.</p></div>
+    <div class="card"><div class="step">THEN</div><h3>Grant programmes and DAOs</h3><p>Each runs its own Settings instance: its own fee address and limits. Tranche becomes their payout rail, with refunds to the treasury built in.</p></div>
+    <div class="card"><div class="step">ALONGSIDE</div><h3>Creators in Vietnam and Southeast Asia</h3><p>Where the team is. The app speaks plain words, never "UTxO", so people new to crypto can back a project with confidence.</p></div>
+  </div>
+  <p class="lead" style="margin-top:56px;font-size:30px"><b style="color:var(--ink)">Why now:</b> the treasury tooling gap is measured, funders already pay by milestone by hand, and IOG's contracts-library now provides the settings, vesting and multisig pieces this needs.</p>
+  <div class="foot"><span>Tranche</span><span>8</span></div>
+</section>
+
+<!-- 9 · Roadmap -->
+<section class="slide">
+  <div class="kicker">Roadmap</div>
+  <h2>From a working preprod protocol to real money, safely.</h2>
+  <div class="road">
+    <div class="done"><div class="dot"></div><h3>Dec 2026 · done</h3><p>Contract, library and web app. Live on preprod. Full lifecycle run on chain.</p></div>
+    <div><div class="dot"></div><h3>Q1 2027</h3><p>External audit. Reference script and a batching service. Five pilot projects with real reviewers.</p></div>
+    <div><div class="dot"></div><h3>Q2 2027</h3><p>Mainnet with a cap per project. First grant-programme partner.</p></div>
+    <div><div class="dot"></div><h3>H2 2027</h3><p>Reviewer marketplace with public track records. White-label payouts.</p></div>
+  </div>
+  <div class="grid3 risks" style="margin-top:52px">
+    <div class="card"><div class="step">RISK · REVIEWER QUALITY</div><p>A bad reviewer can approve bad work. Every decision is public on-chain, committees spread the trust, and self-review is flagged.</p></div>
+    <div class="card"><div class="step">RISK · CONTRACT BUGS</div><p>92 tests and an internal review so far. An external audit and a cap per project come before any real money.</p></div>
+    <div class="card"><div class="step">RISK · REGULATION</div><p>Pledges are donations with a refund right, not investments: no profit share. Legal advice per market before mainnet.</p></div>
+  </div>
+  <div class="foot"><span>Tranche</span><span>9</span></div>
+</section>
+
+<!-- 10 · Team and ask -->
+<section class="slide dark">
+  <div class="kicker">Team and ask</div>
+  <h2 style="color:var(--on-dark)">Built end to end by one developer in three days.</h2>
+  <div class="grid2" style="margin-top:72px;align-items:start">
+    <div>
+      <p style="font-family:Newsreader,serif;font-size:52px;line-height:1.1">Nguyễn Quốc Dương</p>
+      <p style="font-size:28px;color:var(--on-dark-2);margin-top:14px;line-height:1.5">Validator, transaction library, web app, preprod deployment and docs.<br>github.com/duongnq2798</p>
+    </div>
+    <div>
+      <div class="step" style="color:var(--back-on-dark)">WHAT WOULD MOVE TRANCHE FORWARD</div>
+      <ul class="points" style="gap:20px">
+        <li style="color:var(--on-dark)">Support for an external audit before mainnet</li>
+        <li style="color:var(--on-dark)">Introductions to grant programmes for the first pilots</li>
+        <li style="color:var(--on-dark)">Mainnet launch support</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>tranche-bay.vercel.app</span><span>github.com/duongnq2798/tranche</span></div>
+</section>
+
+</body>
+</html>

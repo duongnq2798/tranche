@@ -4,7 +4,7 @@ Milestone escrow for crowdfunding on Cardano. Backers pledge to a project; the m
 
 - **Live app (preprod):** https://tranche-bay.vercel.app
 - **Specification:** [spec/tranche.md](spec/tranche.md)
-- **Docs:** [design](docs/DESIGN.md) · [security review](docs/SECURITY_REVIEW.md) · [testing report](docs/TESTING_REPORT.md) · [self-assessment](docs/SELF_ASSESSMENT.md) · [business model](docs/BUSINESS.md)
+- **Docs:** [design](docs/DESIGN.md) · [security review](docs/SECURITY_REVIEW.md) · [testing report](docs/TESTING_REPORT.md) · [self-assessment](docs/SELF_ASSESSMENT.md) · [business model](docs/BUSINESS.md) · [pitch (PDF)](pitch/Tranche-pitch.pdf)
 - **Built with:** Aiken, MeshJS and IOG's [contracts-library](https://github.com/input-output-hk/contracts-library) (Settings, linear vesting, smart wallet), scaffolded by [cardano-init](https://github.com/input-output-hk/cardano-init).
 
 ## Team
