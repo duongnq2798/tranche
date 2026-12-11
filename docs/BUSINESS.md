@@ -51,6 +51,7 @@ These are illustrations of the mechanism, not forecasts.
 
 - **No servers holding money, no database.** Campaign data is the chain; campaign text is transaction metadata.
 - **Hosting the web app:** a static-plus-serverless deployment (Vercel today) and a chain data provider (Blockfrost, Demeter or Koios).
+- **The keeper's fees:** it pays the network fee for each batch, finalization and overdue rejection, about 0.35–0.45 ADA each. A busy project needs a batch per few minutes of new pledges, not one per pledge.
 - **The large cost is security:** an external audit before mainnet, and audits of each contract change.
 
 ## Go to market

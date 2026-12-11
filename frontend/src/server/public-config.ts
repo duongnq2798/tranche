@@ -18,6 +18,7 @@ export function publicConfig(): PublicConfig {
     trancheAddress: dep?.trancheAddress ?? null,
     policyId: dep?.policyId ?? null,
     scriptRef: dep?.scriptRef ?? null,
+    keeper: Boolean(process.env.KEEPER_MNEMONIC?.trim() && process.env.CRON_SECRET?.trim()),
     online: setup.ok,
     repo: REPO_URL,
   };

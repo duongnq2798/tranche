@@ -56,7 +56,8 @@ The spec lists ten invariants, each with the tests that cover it. The most impor
 
   The key is never in the page bundle.
 - **Text from the chain is treated as untrusted.** Campaign metadata and reviewer notes are cut to length and stripped of control and bidirectional characters. They are rendered as text only, never as HTML or links, including the "link" field.
-- **The wallet signs; the app never holds keys.** The app builds an unsigned transaction and the CIP-30 wallet shows it to the person before signing.
+- **The wallet signs; the app never holds a user's key.** The app builds an unsigned transaction and the CIP-30 wallet shows it to the person before signing.
+- **The keeper's key is a fee wallet.** When the keeper is on, the server holds one mnemonic (`KEEPER_MNEMONIC`) for a wallet that only pays network fees. It sends only Batch, Finalize and an overdue Reject, which anyone may send and whose amounts the validator pins, so a stolen keeper key loses the fee money and nothing else. `/api/keeper` refuses any caller without the cron secret (compared in constant time), and each call sends at most one transaction, only when one is due, so it cannot be used to drain the fee wallet.
 - **No trackers, no cookies.** The only browser storage is the name of the last wallet used.
 
 ## Limits that remain

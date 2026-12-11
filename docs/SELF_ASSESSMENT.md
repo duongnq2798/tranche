@@ -10,11 +10,12 @@ How the project stands against the five published criteria, with the gaps we kno
 - Pledges are separate orders folded in by a permissionless batch, so backers in the same block never collide ([DESIGN.md](DESIGN.md), "Why batching").
 - The script is published once as a reference script that nobody can spend, so a cancel is 469 bytes instead of 9,358, and a batch of 8 pledges is 2.6 KB instead of 11.5 KB ([TESTING_REPORT.md](TESTING_REPORT.md), "With the reference script").
 - A reviewer can be a 2-of-3 (or any M-of-N) committee, set up from the launch form or the CLI with its members frozen. It ran on the devnet test and on preprod ([TESTING_REPORT.md](TESTING_REPORT.md), "On preprod: a committee reviews").
+- A keeper adds waiting pledges, finalizes closed collections and ends overdue reviews on a schedule (Vercel Cron every two minutes, or `just keeper`). It ran on the devnet test and on preprod.
 - One TypeScript library builds every transaction. The CLI, the devnet test and the web app all use it (`off-chain/src/tranche.ts`).
 - The web app keeps the provider key on the server and gives the browser an allowlisted chain proxy (`frontend/src/app/api/chain/route.ts`).
 
 **Gaps**
-- No batching service runs on a timer; any visitor can batch from the project page.
+- The keeper's wallet pays every batch, finalization and overdue rejection. On mainnet that is an operating cost (about 0.35–0.45 ADA per transaction) with no on-chain tip to cover it yet.
 
 ## 2. Innovation
 

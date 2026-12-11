@@ -11,7 +11,7 @@ Code: `on-chain/lib/tranche/` (logic and types), `on-chain/validators/campaign.a
 | Creator | Launches a campaign; receives the released tranches; may cancel while fundraising; closes a finished campaign. |
 | Backer | Places pledge orders; receives share tokens; refunds if the campaign fails. Share tokens are transferable bearer claims. |
 | Reviewer | Approves or rejects milestones. Fixed per campaign at launch. |
-| Batcher | Anyone. Folds pending pledge orders into a campaign. Permissionless: the validator pins every amount, so a batcher can neither steal nor misroute funds. |
+| Batcher | Anyone. Folds pending pledge orders into a campaign. Permissionless: the validator pins every amount, so a batcher can neither steal nor misroute funds. The reference keeper (`off-chain/src/keeper.ts`) also sends Finalize and overdue Reject, the other transitions anyone may send. |
 | Protocol admin | Controls the contracts-library Settings instance holding the protocol settings: pause flag, fee and limits. Changes go through Settings' propose → `apply_delay` → apply flow. |
 
 ## Assets

@@ -7,14 +7,15 @@ Three layers of tests, plus runs on preprod. Everything below can be re-run: the
 | Layer | What | Result |
 |---|---|---|
 | Validator (Aiken) | 92 tests: one per rule, most building a transaction that breaks exactly that rule | 92 passed |
-| Off-chain library | 34 unit tests (CBOR round trips, money math, metadata, Settings, committees) | 34 passed |
-| End to end on a devnet | 1 test: three full campaigns on a Yaci devnet with seven wallets, one reviewed by a 2-of-3 committee | passed in 386 s |
+| Off-chain library | 39 unit tests (CBOR round trips, money math, metadata, Settings, committees, the keeper's plan) | 39 passed |
+| End to end on a devnet | 1 test: three full campaigns on a Yaci devnet with seven wallets, one reviewed by a 2-of-3 committee; the keeper finalizes all three | passed in 402 s |
 | Web app | 19 tests: the money math, the launch-form rules (committees included), display helpers, the chain proxy allowlist | 19 passed |
 | Preprod lifecycle | Two campaigns, four wallets, every action, real ledger | 20 transactions confirmed; balances as expected |
 | Preprod, through the web app's chain proxy | Pledge, cancel, 8 pledges, one batch of 8 | 11 transactions confirmed; found and fixed one proxy bug |
 | Preprod, with the reference script | The same run, reading the script instead of carrying it | 11 transactions confirmed; Tranche transactions 4–20 times smaller |
 | Preprod, over Koios with no key | Pledge, cancel, pledge, batch | 4 transactions confirmed |
 | Preprod, reviewed by a committee | A 2-of-3 committee set up, a project launched under it, backed, finalized, milestone 1 approved by two members | 8 transactions confirmed; the committee's wallet unchanged |
+| Preprod, the keeper's cron route | A pledge left waiting; `/api/keeper` called as Vercel Cron calls it | the pledge batched by the keeper; calls without the secret refused |
 | Preprod, committee CLI | A vote built by one wallet, signed by two members in turn from a file | same transaction hash at every hand-off; held, not submitted |
 
 `just test` with `CARDANO_INIT_REQUIRE_DEVNET=1`, run on a fresh clone of the GitHub repository, ran every layer except the preprod runs in one go: on-chain check, off-chain tests, frontend type-check and tests, then the devnet integration test. It ended with "All tests passed". Machine: a Linux VPS (Ubuntu), Aiken 1.1.24, Node 22, Yaci DevKit 0.12.
@@ -42,6 +43,7 @@ just test-off-chain
 | `src/contract.test.ts` | 17 | campaign ids and token names; datum CBOR round trips; release and refund math (each milestone's share less the fee, exact remainder at the last, pro rata refunds); launch terms; the script is bound to Settings and to the library vesting hash |
 | `src/settings.test.ts` | 6 | the Settings NFT and address from a deployment; parameter round trips; the 5% fee cap |
 | `src/committee.test.ts` | 4 | a committee's scripts and the reviewer value a campaign stores; frozen and changeable committees get different scripts; members and threshold read back from a Settings datum; a vote with fewer signatures than the threshold is refused, and repeated or non-member keys do not count |
+| `src/keeper.test.ts` | 5 | which housekeeping is due: batches by nearest deadline, never for orders a batch would refuse, never while paused or too near the deadline; finalize only past the deadline and its margin; end a review only past its date; nothing for failed or completed campaigns; batches before finalizations before late reviews |
 | `src/metadata.test.ts` | 7 | 64-byte chunking that never splits a character; campaign and note round trips; junk and control characters are dropped |
 
 ## End to end on a devnet
@@ -50,6 +52,7 @@ just test-off-chain
 
 - **Campaign A succeeds.** Two backers pledge. A pledge is cancelled, and a stranger's attempt to cancel it is refused. Anyone batches. Finalize is refused before the deadline, then succeeds. The creator's attempt to approve in the reviewer's place is refused. The reviewer approves milestone 1 with a note; the creator claims the vested stream; milestone 2 is approved. The creator closes the campaign.
 - **Campaign B fails.** Milestone 1 is approved; a stranger's early reject is refused; the reviewer rejects milestone 2. The protocol is then **paused** through Settings (propose, wait, apply), and both backers still refund: 18 ADA and 42 ADA, exactly their pro-rata share of the 60 ADA left. The creator closes the campaign.
+- **The keeper finalizes.** After the deadline, three keeper rounds each send exactly one transaction, a finalization, and then the keeper finds nothing left to do: no batch is due and no review is late.
 - **Campaign C is reviewed by a committee.** The reviewer sets up a 2-of-3 committee with two more members. One member's signature alone is refused, and so is the reviewer's own key acting as a single reviewer. Two members approve milestone 1 (12 of 30 ADA released); a different pair rejects milestone 2 before its date. The committee's wallet holds exactly what it held before both votes. The backer refunds the 18 ADA left and the creator closes the campaign.
 
 ```bash
@@ -121,6 +124,16 @@ cd off-chain && npx tsx scripts/preprod-committee.ts
 The approval is larger than a single reviewer's because the smart wallet's script travels in the transaction. Publishing it as a reference script, as Tranche's own is, would shrink it.
 
 **The CLI hand-off.** `committee-vote` built an approval of milestone 2 with the creator's wallet paying, and wrote it to a file. The reviewer ran `committee-sign` on the file, then the second member ran `committee-sign --hold`. The transaction hash was the same at every step, the CLI reported every signature collected, and the file was deleted unsent, so milestone 2 is still open.
+
+## On preprod: the keeper
+
+The web app's `/api/keeper` route ran against preprod from a local production build, with a new keeper wallet funded with 100 test ADA (log: `off-chain/deployments/preprod-keeper.json`).
+
+1. A backer pledged 5 ADA to the public test project and left it waiting: [`8153be7b2247…`](https://preprod.cardanoscan.io/transaction/8153be7b2247d86efdfbdfaa646d9a0161fdd4dde86739f716ab94bd75288cb4).
+2. A call with no `Authorization` header, and one with a wrong token, were refused with 401.
+3. A call with the cron secret planned one task, "batch 1 pledge", and sent it: [`22abc58286d2…`](https://preprod.cardanoscan.io/transaction/22abc58286d2a0cebd091dfa508376b9fd6979cf93eb745be3044cf897c97a95), 1,248 bytes, 0.41 ADA fee, paid by the keeper.
+
+Before the pledge, `just -f off-chain/Justfile keeper --once` on the same deployment found nothing due and sent nothing.
 
 ## On preprod, through the web app's chain proxy
 

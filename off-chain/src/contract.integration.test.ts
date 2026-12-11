@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import { Committee, launchCommittee } from "./committee.js";
 import { hasBundledBlueprint, type SettingsRef } from "./contract.js";
+import { keeperTasks, runKeeper } from "./keeper.js";
 import { resolveNetwork, waitForTx, waitUntil } from "./node.js";
 import { launchSettings, ProtocolSettings } from "./settings.js";
 import { TrancheContract } from "./tranche.js";
@@ -230,10 +231,15 @@ type Actor = { wallet: MeshWallet; address: string; tranche: TrancheContract };
 
     // ------------------------------------------------------------- finalize
     await expect(creator.tranche.finalize(a.campaignId)).rejects.toThrow(/still open/);
-    await waitUntil(provider, deadline + 2_000);
-    await run(await bob.tranche.finalize(a.campaignId), bob.address);
-    await run(await bob.tranche.finalize(b.campaignId), bob.address);
-    await run(await bob.tranche.finalize(c.campaignId), bob.address);
+    await waitUntil(provider, deadline + 7_000);
+    // The keeper finalizes all three, one transaction a round, with no other
+    // work invented: no batch is due and no review is late.
+    for (let round = 0; round < 3; round++) {
+      const sent = (await runKeeper(bob.tranche, { margin: 5_000 })).filter((r) => r.txHash);
+      expect(sent.map((r) => r.task.kind)).toEqual(["finalize"]);
+      await waitForTx(provider, sent[0]!.txHash!, bob.address);
+    }
+    expect(await keeperTasks(bob.tranche, 5_000)).toEqual([]);
     expect((await creator.tranche.getCampaign(a.campaignId)).datum.status).toEqual({
       kind: "active",
       next: 0,

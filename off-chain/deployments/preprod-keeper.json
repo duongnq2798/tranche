@@ -1,0 +1,11 @@
+{
+  "network": "preprod",
+  "keeper": "addr_test1qzqe54fu9eztfgsk9z7l06jp6ngjuzxetnldxsp6tfwjn96lkfcz6whwa8w2h29rc7cx3jqhf5m5yptplt5wzptqkntscl0dh0",
+  "campaign": "7375843109951fe0c1c6d69dec8ae1174c0e55a600fd88516b150001",
+  "txs": {
+    "fund_keeper": "9e4a64318e26df3516651871a11a47cf5d7929bc58b25ff325c8014d321aef4f",
+    "pledge_5": "8153be7b2247d86efdfbdfaa646d9a0161fdd4dde86739f716ab94bd75288cb4",
+    "keeper_batch_via_api": "22abc58286d2a0cebd091dfa508376b9fd6979cf93eb745be3044cf897c97a95"
+  },
+  "unauthorized_calls": ["no Authorization header: 401", "wrong bearer token: 401"]
+}

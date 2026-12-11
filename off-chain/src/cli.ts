@@ -21,6 +21,7 @@ import {
   waitForTx,
   waitUntil,
 } from "./node.js";
+import { type KeeperTask, runKeeper } from "./keeper.js";
 import { launchSettings } from "./settings.js";
 import { paymentKeyHash } from "./tranche.js";
 
@@ -35,6 +36,7 @@ import { paymentKeyHash } from "./tranche.js";
 //   npx tsx src/cli.ts pledge <campaignId> <ada>
 //   npx tsx src/cli.ts batch | finalize | cancel | approve | reject | refund | close <campaignId>
 //   npx tsx src/cli.ts claim                    claim every vested tranche streaming to the wallet
+//   npx tsx src/cli.ts keeper [--once]          batch, finalize and end overdue reviews, every minute
 //
 // Review committees (M-of-N), one member at a time:
 //   npx tsx src/cli.ts committee-init <threshold> <member,member,..>   members: addresses or key hashes
@@ -229,6 +231,40 @@ async function launch(args: string[]): Promise<void> {
   await submit(built, provider, address, `Campaign launched: ${campaignId}`);
 }
 
+// ---------------------------------------------------------------- keeper
+
+const describeTask = (t: KeeperTask) =>
+  t.kind === "batch"
+    ? `batch ${t.orders} pledge(s) into ${t.campaignId}`
+    : t.kind === "finalize"
+      ? `finalize ${t.campaignId}`
+      : `end the overdue review of milestone ${t.milestone + 1} of ${t.campaignId}`;
+
+/** Run the keeper: one transaction at a time, waiting for each, idling a minute when nothing is due. */
+async function keeper(once: boolean): Promise<void> {
+  const { tranche, provider, wallet } = await connect();
+  const address = await wallet.getChangeAddress();
+  console.log(`Keeper running from ${address}; it pays the network fees.`);
+  for (;;) {
+    let sent: string | undefined;
+    try {
+      for (const r of await runKeeper(tranche)) {
+        const stamp = new Date().toISOString();
+        if (r.txHash) {
+          console.log(`${stamp}  ${describeTask(r.task)}
+  tx: ${r.txHash}`);
+          sent = r.txHash;
+        } else console.log(`${stamp}  could not ${describeTask(r.task)}: ${r.error}`);
+      }
+      if (sent) await waitForTx(provider, sent, address, 600_000);
+    } catch (e) {
+      console.log(`${new Date().toISOString()}  round failed: ${e instanceof Error ? e.message : String(e)}`);
+    }
+    if (once) return;
+    if (!sent) await new Promise((r) => setTimeout(r, 60_000));
+  }
+}
+
 // ------------------------------------------------------------ committees
 
 const keyHashOf = (s: string) => (/^[0-9a-f]{56}$/i.test(s) ? s.toLowerCase() : paymentKeyHash(s));
@@ -368,6 +404,9 @@ async function main(): Promise<void> {
     case "launch":
       await launch(args);
       break;
+    case "keeper":
+      await keeper(args.includes("--once"));
+      break;
     case "committee-init":
       await committeeInit(args);
       break;
@@ -413,7 +452,7 @@ async function main(): Promise<void> {
       throw new Error(
         `Unknown command "${command}". Use: status | settings-init | publish-script | pause | unpause | launch | ` +
           "pledge | show | batch | finalize | cancel | approve | reject | refund | close | claim | " +
-          "committee-init | committee-vote | committee-sign",
+          "keeper | committee-init | committee-vote | committee-sign",
       );
   }
 }

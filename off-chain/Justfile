@@ -66,6 +66,11 @@ pledge id ada: _install
 campaign action id: _install
     npx tsx src/cli.ts {{action}} {{id}}
 
+# Batch waiting pledges, finalize closed collections and end overdue reviews,
+# every minute, paying the fees from your wallet. `just keeper --once` runs one round.
+keeper *flags: _install
+    npx tsx src/cli.ts keeper {{flags}}
+
 # Claim every vested tranche streaming to your wallet.
 claim: _install
     npx tsx src/cli.ts claim

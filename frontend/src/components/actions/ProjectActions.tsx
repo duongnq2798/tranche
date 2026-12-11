@@ -146,7 +146,7 @@ function PledgeBox({ c, min, deposit, connected }: { c: CampaignView; min: bigin
           )}
           {phase.kind === "done" && (
             <p className="small muted" style={{ margin: "6px 0 0" }}>
-              It joins the pot at the next round. Until then you can take it back below.
+              It joins the pot at the next round{w.config.keeper ? ", usually within a few minutes" : ""}. Until then you can take it back below.
             </p>
           )}
         </>
@@ -165,7 +165,9 @@ function PledgeBox({ c, min, deposit, connected }: { c: CampaignView; min: bigin
             {c.pending.count} pledge{c.pending.count === 1 ? "" : "s"} waiting ({ada(c.pending.lovelace)})
           </div>
           <p className="small muted" style={{ margin: 0 }}>
-            Pledges join the pot in rounds that anyone can run. You pay only the network fee.
+            {w.config.keeper
+              ? "Tranche adds waiting pledges to the pot every couple of minutes. Anyone can also do it now, paying only the network fee."
+              : "Pledges join the pot in rounds that anyone can run. You pay only the network fee."}
           </p>
           {connected && (
             <ActionButton

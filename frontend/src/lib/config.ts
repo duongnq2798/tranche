@@ -9,6 +9,8 @@ export type PublicConfig = {
   policyId: string | null;
   /** The output holding the Tranche script as a reference script, once published. */
   scriptRef: { txHash: string; outputIndex: number } | null;
+  /** True when this deployment runs the keeper, which adds waiting pledges every couple of minutes. */
+  keeper: boolean;
   /** Whether the server has a chain provider. */
   online: boolean;
   repo: string;

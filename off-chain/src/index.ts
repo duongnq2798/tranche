@@ -8,6 +8,7 @@
 // they never reach a browser bundle.
 export * from "./committee.js";
 export * from "./contract.js";
+export * from "./keeper.js";
 export * from "./datum.js";
 export * from "./metadata.js";
 export * from "./settings.js";

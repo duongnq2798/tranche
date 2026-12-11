@@ -96,6 +96,8 @@ Any one of these works as the chain provider for preprod:
 
 The key stays on the server. The browser reaches the chain only through the app's `/api/chain` route, which accepts a short list of read, evaluate and submit calls.
 
+Optionally, the app runs a **keeper**. Every two minutes Vercel Cron calls `/api/keeper`, which adds waiting pledges to their project's pot, records whether a closed collection met its goal, and ends reviews left past their date. These are actions anyone may take; the keeper only saves people the wait, and pays the network fees from its own wallet. Set `KEEPER_MNEMONIC` (a new wallet holding only fee money) and `CRON_SECRET` to turn it on. The same keeper runs from the command line: `just -f off-chain/Justfile keeper`.
+
 ### The command line
 
 Everything the web app does can also be done from `off-chain/`, with a wallet mnemonic and a provider key in `off-chain/.env.local` (`MNEMONIC`, `DEMETER_API_KEY`):
@@ -107,6 +109,7 @@ just -f off-chain/Justfile pledge <project-id> 10           # pledge 10 ADA
 just -f off-chain/Justfile campaign batch <project-id>      # add waiting pledges to the pot (anyone can)
 just -f off-chain/Justfile campaign approve <project-id>    # as the reviewer
 just -f off-chain/Justfile claim                            # as the creator: collect what has streamed
+just -f off-chain/Justfile keeper                           # add waiting pledges, finalize, end late reviews, every minute
 just -f off-chain/Justfile settings-init 3600000            # deploy your own Settings instance (1 hour change delay)
 just -f off-chain/Justfile publish-script                   # then publish the Tranche script once as a reference script
 ```
