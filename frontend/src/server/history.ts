@@ -9,8 +9,19 @@
 // Closed campaigns count too: their NFT history stays on chain after the burn.
 // Transactions never change, so their outputs are cached for the life of the
 // server; the list of transactions per NFT is cached for a minute.
-import { type CampaignDatum, type CommitteeConfig, decodeCommitteeConfig, decodeTrancheDatum, nftName } from "tranche-off-chain";
+import { deserializeAddress } from "@meshsdk/core";
+import {
+  type CampaignDatum,
+  COMMITTEE_APPLY_DELAY,
+  COMMITTEE_TOKEN_NAME,
+  type CommitteeConfig,
+  committeeScripts,
+  decodeCommitteeConfig,
+  decodeTrancheDatum,
+  nftName,
+} from "tranche-off-chain";
 
+import { decisionOf } from "@/lib/decision";
 import type { ReviewerRecord, ReviewerView } from "@/lib/view";
 
 import { deployment } from "./campaigns";
@@ -116,11 +127,11 @@ async function txOutputs(txHash: string): Promise<Out[]> {
 }
 
 /** The campaign's states, one per transaction that moved its NFT, oldest first. */
-async function campaignStates(unit: string): Promise<{ time: number; datum: CampaignDatum | null }[]> {
+async function campaignStates(unit: string): Promise<{ txHash: string; time: number; datum: CampaignDatum | null }[]> {
   const setup = chain();
   if (!setup.ok) return [];
   const networkId = NETWORK_ID[setup.network];
-  const states: { time: number; datum: CampaignDatum | null }[] = [];
+  const states: { txHash: string; time: number; datum: CampaignDatum | null }[] = [];
   for (const tx of await assetTxs(unit)) {
     const outs = await txOutputs(tx.txHash);
     const out = outs.find((o) => o.amount.some((a) => a.unit === unit) && o.datum);
@@ -133,9 +144,19 @@ async function campaignStates(unit: string): Promise<{ time: number; datum: Camp
         datum = null;
       }
     }
-    states.push({ time: tx.time, datum }); // null: the NFT was burned (closed)
+    states.push({ txHash: tx.txHash, time: tx.time, datum }); // null: the NFT was burned (closed)
   }
   return states;
+}
+
+/** The reviewer's latest decision on the campaign whose NFT is `unit`, if that was its last move. */
+export async function reviewerDecisionTx(unit: string): Promise<string | null> {
+  try {
+    const states = await campaignStates(unit);
+    return decisionOf(states[states.length - 2], states[states.length - 1]);
+  } catch {
+    return null;
+  }
 }
 
 function reviewerKeyOf(d: CampaignDatum): string {
@@ -183,19 +204,86 @@ export async function reviewerRecord(reviewer: ReviewerView): Promise<ReviewerRe
   }
 }
 
+type In = { txHash: string; outputIndex: number; address: string };
+const inputsCache = new Map<string, In[]>();
+
+async function txInputs(txHash: string): Promise<In[]> {
+  const hit = inputsCache.get(txHash);
+  if (hit) return hit;
+  const setup = chain();
+  if (!setup.ok) return [];
+  let ins: In[];
+  if (setup.kind === "blockfrost") {
+    const tx = (await setup.provider.get(`txs/${txHash}/utxos`)) as {
+      inputs: { tx_hash: string; output_index: number; address: string; collateral?: boolean; reference?: boolean }[];
+    };
+    ins = tx.inputs
+      .filter((i) => !i.collateral && !i.reference)
+      .map((i) => ({ txHash: i.tx_hash, outputIndex: i.output_index, address: i.address }));
+  } else {
+    const rows = (await koios("tx_info", { _tx_hashes: [txHash], _inputs: true })) as {
+      inputs: { tx_hash: string; tx_index: number; payment_addr: { bech32: string } }[];
+    }[];
+    ins = (rows[0]?.inputs ?? []).map((i) => ({ txHash: i.tx_hash, outputIndex: i.tx_index, address: i.payment_addr.bech32 }));
+  }
+  inputsCache.set(txHash, ins);
+  return ins;
+}
+
+/** A committee whose members were checked against its wallet's own script. */
+export type VerifiedCommittee = CommitteeConfig & { admin: string };
+
 /**
- * The members and threshold of a committee launched with `launchCommittee`
- * (its Settings and wallet are minted in one transaction). Null when that
- * transaction cannot be found or read.
+ * The members and threshold of a frozen committee launched with
+ * `launchCommittee`, or null when they cannot be confirmed.
+ *
+ * Nothing in the wallet's mint transaction is taken on trust: the Settings
+ * and wallet scripts are rebuilt from that transaction's inputs (the two
+ * seeds and the admin key) as a frozen committee, and the result must be this
+ * exact wallet policy. Only then is the datum read, and only from the output
+ * holding that Settings' own NFT. A committee set up any other way, or one
+ * whose members could still change, is shown as unconfirmed.
  */
-export async function committeeConfig(walletPolicy: string, tokenName: string): Promise<CommitteeConfig | null> {
+export async function committeeConfig(walletPolicy: string, tokenName: string): Promise<VerifiedCommittee | null> {
   try {
+    if (tokenName !== COMMITTEE_TOKEN_NAME) return null;
+    const setup = chain();
+    if (!setup.ok) return null;
+    const networkId = NETWORK_ID[setup.network];
     const [mint] = await assetTxs(walletPolicy + tokenName);
     if (!mint) return null;
-    for (const o of await txOutputs(mint.txHash)) {
-      if (!o.datum) continue;
-      const c = decodeCommitteeConfig(o.datum);
-      if (c) return c;
+    const [ins, outs] = await Promise.all([txInputs(mint.txHash), txOutputs(mint.txHash)]);
+    const admins = new Set<string>();
+    for (const i of ins) {
+      try {
+        const k = deserializeAddress(i.address).pubKeyHash;
+        if (k) admins.add(k);
+      } catch {
+        // a script or Byron input cannot be the admin
+      }
+    }
+    for (const admin of admins) {
+      for (const s of ins) {
+        for (const w of ins) {
+          if (s === w) continue;
+          const scripts = committeeScripts(
+            {
+              settingsSeed: { txHash: s.txHash, outputIndex: s.outputIndex },
+              walletSeed: { txHash: w.txHash, outputIndex: w.outputIndex },
+              adminKeyHash: admin,
+              frozen: true,
+              applyDelay: COMMITTEE_APPLY_DELAY,
+              members: [],
+              threshold: 1,
+            },
+            networkId,
+          );
+          if (scripts.walletPolicy !== walletPolicy) continue;
+          const settingsOut = outs.find((o) => o.amount.some((a) => a.unit.startsWith(scripts.settingsPolicy)));
+          const config = settingsOut?.datum ? decodeCommitteeConfig(settingsOut.datum) : undefined;
+          return config ? { ...config, admin } : null;
+        }
+      }
     }
     return null;
   } catch {

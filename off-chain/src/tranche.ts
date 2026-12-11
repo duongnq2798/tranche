@@ -79,6 +79,24 @@ export const TX_TTL_MS = 10 * 60_000;
 export const DEFAULT_RESERVE = MIN_RESERVE;
 /** Lovelace a pledge order carries on top of the pledge; returned with the shares. */
 export const DEFAULT_PLEDGE_DEPOSIT = 2_000_000n;
+/**
+ * Least lovelace an order must carry beyond its pledge. Its backer output
+ * returns that lovelace with the share tokens, and the ledger refuses an output
+ * below its minimum ADA (about 1.2 ADA with one token), so an order carrying
+ * less would make every batch that includes it fail to build.
+ */
+export const MIN_PLEDGE_DEPOSIT = 1_500_000n;
+
+/**
+ * Whether a batch can fold this order in: at least the minimum pledge,
+ * ADA only (junk tokens could make its backer output unbuildable), and enough
+ * deposit for its backer output. Orders that fail this are left alone; their
+ * backers can still cancel them.
+ */
+export function isBatchable(order: { datum: PledgeDatum; utxo: UTxO }, minPledge: bigint): boolean {
+  const ada = order.utxo.output.amount.every((a) => a.unit === "lovelace");
+  return ada && order.datum.amount >= minPledge && valueOf(order.utxo).lovelace! >= order.datum.amount + MIN_PLEDGE_DEPOSIT;
+}
 /** Validity window of an Approve: well inside the validator's limit. */
 const APPROVE_WINDOW_MS = Math.min(TX_TTL_MS, MAX_APPROVE_WINDOW_MS);
 /** A fee output below the ledger's min-UTxO is topped up by the payer. */
@@ -465,6 +483,7 @@ export class TrancheContract {
     }
     const { params } = await this.readSettings();
     if (amount < params.minPledge) throw new Error(`The minimum pledge is ${params.minPledge} lovelace`);
+    if (deposit < MIN_PLEDGE_DEPOSIT) throw new Error(`A pledge order needs a deposit of at least ${MIN_PLEDGE_DEPOSIT} lovelace`);
     const { address, keyHash } = await this.walletKey();
     return this.build([
       output({
@@ -508,15 +527,10 @@ export class TrancheContract {
     const now = await chainTime(this.provider);
     if (now >= c.datum.deadline) throw new Error("The fundraising deadline has passed");
 
-    // ADA-only orders: an order stuffed with junk tokens could make its
-    // backer output unbuildable and block every batch that includes it.
+    // Only orders a batch can always build (see isBatchable): one bad order
+    // must never block the honest ones.
     const orders = (await this.listPledges(campaignId))
-      .filter(
-        (o) =>
-          o.datum.amount >= params.minPledge &&
-          o.utxo.output.amount.every((a) => a.unit === "lovelace") &&
-          valueOf(o.utxo).lovelace! >= o.datum.amount,
-      )
+      .filter((o) => isBatchable(o, params.minPledge))
       .sort((a, b) => compareRefs(utxoRef(a.utxo), utxoRef(b.utxo)))
       .slice(0, maxOrders);
     if (orders.length === 0) throw new Error("No pending pledge orders to batch");

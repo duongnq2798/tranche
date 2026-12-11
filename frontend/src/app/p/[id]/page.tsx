@@ -164,7 +164,7 @@ export default async function Project({ params }: Props) {
                 {c.reviewer.kind === "committee"
                   ? committee
                     ? `A committee of ${committee.members.length} approves each milestone: any ${committee.threshold} of them must sign together. The committee is fixed in the contract and cannot be swapped after launch.`
-                    : "A committee approves each milestone together from a shared wallet. It is fixed in the contract and cannot be swapped after launch."
+                    : "A committee wallet approves each milestone. The wallet is fixed in the contract, but Tranche could not confirm who its members are or that they cannot change. Ask the creator before you back this project."
                   : "One wallet approves each milestone. Its key is fixed in the contract and cannot be swapped after launch."}
               </p>
               {record && (
@@ -173,6 +173,12 @@ export default async function Project({ params }: Props) {
                     ? "Track record: this is the first project this reviewer has taken on here."
                     : `Track record on Tranche: ${record.projects} ${record.projects === 1 ? "project" : "projects"}, ${record.approved} ${record.approved === 1 ? "part" : "parts"} approved, ${record.rejected} rejected, ${record.late} ${record.late === 1 ? "review" : "reviews"} missed.`}{" "}
                   Read from the chain, closed projects included.
+                </p>
+              )}
+              {committee?.members.includes(c.creatorKey) && (
+                <p className="notice warn" role="note" style={{ marginTop: 12 }}>
+                  <b>The creator sits on the committee</b>
+                  Their own signature counts toward the {committee.threshold} needed to approve a payout.
                 </p>
               )}
               {selfReviewed(c) && (

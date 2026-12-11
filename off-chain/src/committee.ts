@@ -49,11 +49,15 @@ import {
   walletSpendRedeemer,
 } from "@contracts-library/meshjs";
 
+import { deserializeTx, getTransactionInputs, getTransactionOutputs } from "@meshsdk/core-cst";
+
 import type { TrancheProvider } from "./contract.js";
-import type { Reviewer } from "./datum.js";
+import { decodeTrancheDatum, type Reviewer } from "./datum.js";
 
 /** "committee" in hex: the asset name of every committee's wallet NFT. */
 export const COMMITTEE_TOKEN_NAME = "636f6d6d6974746565";
+/** The Settings apply delay every committee launched by `launchCommittee` uses by default (one day). */
+export const COMMITTEE_APPLY_DELAY = 86_400_000;
 /** Lovelace locked with the committee's Settings NFT and wallet NFT (each). */
 const COMMITTEE_MIN_LOVELACE = 3_000_000n;
 /** A native script no transaction can satisfy: valid only before slot 0. */
@@ -163,7 +167,7 @@ export async function launchCommittee(
     walletSeed: { txHash: second.txHash, outputIndex: second.outputIndex },
     adminKeyHash,
     frozen: input.frozen ?? true,
-    applyDelay: input.applyDelay ?? 86_400_000,
+    applyDelay: input.applyDelay ?? COMMITTEE_APPLY_DELAY,
     members: input.members,
     threshold: input.threshold,
   };
@@ -259,4 +263,168 @@ export class Committee {
       }),
     ];
   }
+}
+
+// ---------------------------------------------------------- checking a vote
+
+/** What a committee vote transaction really does, read from its body. */
+export type VoteReview = {
+  /** The decision the campaign datum actually changes to. */
+  decision?: "approve" | "reject";
+  campaignId?: string;
+  /** The milestone (1-based) being decided. */
+  milestone?: number;
+  /** Lovelace this signer's own coins lose: the fee and any minimum-ADA top-up, if it pays. */
+  signerCost: bigint;
+  /** Reasons not to sign. Empty means the transaction is only this vote. */
+  problems: string[];
+};
+
+type Assets = Map<string, bigint>;
+
+/** Most a paying member may add on top of the fee, for minimum-ADA top-ups. */
+const PAYER_TOP_UP = 2_000_000n;
+
+function assetsOf(amount: { unit: string; quantity: string }[]): Assets {
+  const m: Assets = new Map();
+  for (const a of amount) m.set(a.unit, (m.get(a.unit) ?? 0n) + BigInt(a.quantity));
+  return m;
+}
+
+function sameAssets(a: Assets, b: Assets): boolean {
+  if (a.size !== b.size) return false;
+  for (const [k, v] of a) if (b.get(k) !== v) return false;
+  return true;
+}
+
+function keyHashOfAddress(address: string): string | undefined {
+  try {
+    return deserializeAddress(address).pubKeyHash || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Read a committee vote transaction before signing it, without trusting
+ * anything said about it. It must spend exactly one Tranche campaign and this
+ * committee's wallet, recreate the wallet unchanged, move the campaign by one
+ * approval or rejection, do nothing else (no certificates, withdrawals,
+ * governance actions or foreign mints), and cost the signer's own coins no more
+ * than the network fee plus a small top-up: the member who pays may have to
+ * bring an output (the fee or the stream) up to the ledger's minimum ADA.
+ */
+export async function reviewVoteTx(input: {
+  cbor: string;
+  provider: TrancheProvider;
+  networkId: number;
+  /** Policy id of the Tranche script (campaign NFTs are minted under it). */
+  tranchePolicy: string;
+  /** The committee's wallet policy id. */
+  walletPolicy: string;
+  /** Payment key hash of the member about to sign. */
+  signer: string;
+}): Promise<VoteReview> {
+  const problems: string[] = [];
+  const tx = deserializeTx(input.cbor);
+  const body = tx.body();
+  if ((body.certs()?.size() ?? 0) > 0) problems.push("It carries certificates (staking or governance changes).");
+  if ((body.withdrawals()?.size ?? 0) > 0) problems.push("It withdraws staking rewards.");
+  if (body.votingProcedures() || body.proposalProcedures()) problems.push("It votes on or proposes a governance action.");
+  for (const policy of new Set([...(body.mint()?.keys() ?? [])].map((id) => String(id).slice(0, 56)))) {
+    if (policy !== input.tranchePolicy) problems.push(`It mints or burns tokens under another policy (${policy}).`);
+  }
+
+  const refs = [
+    ...getTransactionInputs(input.cbor),
+    ...[...(body.collateral()?.values() ?? [])].map((i) => ({ txHash: String(i.transactionId()), outputIndex: Number(i.index()) })),
+  ];
+  const spent: UTxO[] = [];
+  for (const r of refs) {
+    const [u] = await input.provider.fetchUTxOs(r.txHash, r.outputIndex);
+    if (!u) {
+      problems.push(`One of its inputs (${r.txHash}#${r.outputIndex}) is already spent or unknown.`);
+      continue;
+    }
+    spent.push(u);
+  }
+  const collateral = new Set(refs.slice(getTransactionInputs(input.cbor).length).map((r) => `${r.txHash}#${r.outputIndex}`));
+  const inputs = spent.filter((u) => !collateral.has(`${u.input.txHash}#${u.input.outputIndex}`));
+  const outputs = getTransactionOutputs(input.cbor);
+
+  // The signer's own coins: inputs at their key, against outputs back to it.
+  let signerCost = 0n;
+  const signerIn: Assets = new Map();
+  const signerOut: Assets = new Map();
+  for (const u of inputs) {
+    if (keyHashOfAddress(u.output.address) !== input.signer) continue;
+    for (const [k, v] of assetsOf(u.output.amount)) signerIn.set(k, (signerIn.get(k) ?? 0n) + v);
+  }
+  for (const o of outputs) {
+    if (keyHashOfAddress(o.output.address) !== input.signer) continue;
+    for (const [k, v] of assetsOf(o.output.amount)) signerOut.set(k, (signerOut.get(k) ?? 0n) + v);
+  }
+  for (const [k, v] of signerIn) {
+    const lost = v - (signerOut.get(k) ?? 0n);
+    if (lost <= 0n) continue;
+    if (k === "lovelace") signerCost = lost;
+    else problems.push(`It takes ${lost} of your token ${k}.`);
+  }
+  const fee = BigInt(body.fee());
+  if (signerCost > fee + PAYER_TOP_UP) {
+    problems.push(`It takes ${signerCost} lovelace of your own, more than the ${fee} lovelace fee and a minimum-ADA top-up.`);
+  }
+
+  // This committee's wallet: spent once and recreated unchanged.
+  const walletUnit = input.walletPolicy + COMMITTEE_TOKEN_NAME;
+  const holds = (amount: { unit: string; quantity: string }[], unit: string) => amount.some((a) => a.unit === unit && BigInt(a.quantity) > 0n);
+  const walletIns = inputs.filter((u) => holds(u.output.amount, walletUnit));
+  const walletOuts = outputs.filter((o) => holds(o.output.amount, walletUnit));
+  if (walletIns.length !== 1 || walletOuts.length !== 1) {
+    problems.push("It does not spend this committee's wallet exactly once.");
+  } else {
+    const [wi, wo] = [walletIns[0]!.output, walletOuts[0]!.output];
+    if (wi.address !== wo.address || !sameAssets(assetsOf(wi.amount), assetsOf(wo.amount)) || (wi.plutusData ?? "") !== (wo.plutusData ?? "")) {
+      problems.push("It does not give the committee's wallet back exactly as it was.");
+    }
+  }
+
+  // The campaign: one in, one out, moved by one decision.
+  const campaignUnit = (amount: { unit: string }[]) =>
+    amount.find((a) => a.unit.startsWith(input.tranchePolicy) && a.unit.length > 56)?.unit;
+  const campaignIns = inputs.filter((u) => u.output.plutusData && campaignUnit(u.output.amount));
+  const review: VoteReview = { signerCost, problems };
+  if (campaignIns.length !== 1) {
+    problems.push("It does not spend exactly one Tranche campaign.");
+    return review;
+  }
+  const unit = campaignUnit(campaignIns[0]!.output.amount)!;
+  const out = outputs.find((o) => holds(o.output.amount, unit));
+  let before: ReturnType<typeof decodeTrancheDatum> | undefined;
+  let after: ReturnType<typeof decodeTrancheDatum> | undefined;
+  try {
+    before = decodeTrancheDatum(campaignIns[0]!.output.plutusData!, input.networkId);
+    after = out?.output.plutusData ? decodeTrancheDatum(out.output.plutusData, input.networkId) : undefined;
+  } catch {
+    // reported below
+  }
+  if (before?.kind !== "campaign" || after?.kind !== "campaign") {
+    problems.push("It does not carry the campaign on to a new state.");
+    return review;
+  }
+  const b = before.campaign;
+  const a = after.campaign;
+  review.campaignId = b.campaignId;
+  if (b.reviewer.kind !== "committee" || b.reviewer.walletPolicy !== input.walletPolicy) {
+    problems.push("This committee is not the reviewer of that campaign.");
+  }
+  if (b.status.kind !== "active") {
+    problems.push("That campaign is not waiting for a review.");
+    return review;
+  }
+  review.milestone = b.status.next + 1;
+  if (a.status.kind === "failed") review.decision = "reject";
+  else if ((a.status.kind === "active" && a.status.next === b.status.next + 1) || a.status.kind === "completed") review.decision = "approve";
+  else problems.push("The campaign's new state is neither an approval nor a rejection.");
+  return review;
 }

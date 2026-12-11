@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import type { CampaignDatum, PledgeDatum } from "./datum.js";
 import { KEEPER_MARGIN_MS, planKeeper } from "./keeper.js";
+import { DEFAULT_PLEDGE_DEPOSIT, isBatchable, MIN_PLEDGE_DEPOSIT } from "./tranche.js";
 
 // Offline: which housekeeping is due, decided from chain state alone.
 const ADDRESS = serializeAddressObj(pubKeyAddress("c1".repeat(28), "e1".repeat(28)), 0);
@@ -28,9 +29,9 @@ const base: CampaignDatum = {
   status: { kind: "fundraising" },
 };
 const camp = (id: string, over: Partial<CampaignDatum> = {}) => ({ datum: { ...base, campaignId: id.repeat(28), ...over } });
-const pledge = (id: string, amount = 10_000_000n, adaOnly = true) => ({
+const pledge = (id: string, batchable = true, amount = 10_000_000n) => ({
   datum: { campaignId: id.repeat(28), backer: base.creator, backerAddress: ADDRESS, amount } satisfies PledgeDatum,
-  adaOnly,
+  batchable,
 });
 const plan = (campaigns: { datum: CampaignDatum }[], pledges: ReturnType<typeof pledge>[], now: number, paused = false) =>
   planKeeper({ campaigns, pledges, now, minPledge: 5_000_000n, paused });
@@ -46,7 +47,7 @@ describe("planKeeper", () => {
 
   it("skips orders a batch would refuse, and every batch while paused or too near the deadline", () => {
     const c = [camp("aa")];
-    expect(plan(c, [pledge("aa", 1_000_000n), pledge("aa", 10_000_000n, false)], 10 * MIN)).toEqual([]);
+    expect(plan(c, [pledge("aa", false), pledge("aa", false)], 10 * MIN)).toEqual([]);
     expect(plan(c, [pledge("aa")], 10 * MIN, true)).toEqual([]);
     expect(plan(c, [pledge("aa")], 100 * MIN - KEEPER_MARGIN_MS)).toEqual([]);
   });
@@ -70,5 +71,31 @@ describe("planKeeper", () => {
       250 * MIN,
     );
     expect(tasks.map((t) => t.kind)).toEqual(["batch", "finalize", "end-late-review"]);
+  });
+});
+
+describe("isBatchable", () => {
+  const order = (amount: bigint, lovelace: bigint, extra: { unit: string; quantity: string }[] = []) => ({
+    datum: { campaignId: "aa".repeat(28), backer: base.creator, backerAddress: ADDRESS, amount } satisfies PledgeDatum,
+    utxo: {
+      input: { txHash: "00".repeat(32), outputIndex: 0 },
+      output: { address: ADDRESS, amount: [{ unit: "lovelace", quantity: String(lovelace) }, ...extra] },
+    },
+  });
+  const MIN = 5_000_000n;
+
+  it("takes an honest order: the pledge plus its deposit, ADA only", () => {
+    expect(isBatchable(order(10_000_000n, 10_000_000n + DEFAULT_PLEDGE_DEPOSIT), MIN)).toBe(true);
+  });
+
+  it("leaves out an order whose backer output would fall below the ledger's minimum ADA", () => {
+    // lovelace == amount: the backer output would hold the shares and 0 ADA, and every batch would fail.
+    expect(isBatchable(order(10_000_000n, 10_000_000n), MIN)).toBe(false);
+    expect(isBatchable(order(10_000_000n, 10_000_000n + MIN_PLEDGE_DEPOSIT - 1n), MIN)).toBe(false);
+  });
+
+  it("leaves out orders below the minimum pledge or carrying other tokens", () => {
+    expect(isBatchable(order(1_000_000n, 5_000_000n), MIN)).toBe(false);
+    expect(isBatchable(order(10_000_000n, 12_000_000n, [{ unit: "ff".repeat(28) + "6a756e6b", quantity: "1" }]), MIN)).toBe(false);
   });
 });

@@ -15,7 +15,7 @@
 import type { BuiltTx } from "@meshsdk/core";
 
 import type { CampaignDatum, PledgeDatum } from "./datum.js";
-import type { TrancheContract } from "./tranche.js";
+import { isBatchable, type TrancheContract } from "./tranche.js";
 
 export type KeeperTask =
   | { kind: "batch"; campaignId: string; orders: number; deadline: number }
@@ -36,7 +36,8 @@ const DEFAULT_MARGIN = KEEPER_MARGIN_MS;
  */
 export function planKeeper(input: {
   campaigns: { datum: CampaignDatum }[];
-  pledges: { datum: PledgeDatum; adaOnly: boolean }[];
+  /** Pending orders, each marked by whether a batch can fold it in (see isBatchable). */
+  pledges: { datum: PledgeDatum; batchable: boolean }[];
   now: number;
   minPledge: bigint;
   paused: boolean;
@@ -54,7 +55,7 @@ export function planKeeper(input: {
         finals.push({ kind: "finalize", campaignId: c.campaignId });
       } else if (!input.paused && now < c.deadline - KEEPER_MARGIN_MS) {
         const orders = input.pledges.filter(
-          (p) => p.datum.campaignId === c.campaignId && p.adaOnly && p.datum.amount >= input.minPledge,
+          (p) => p.datum.campaignId === c.campaignId && p.batchable,
         ).length;
         if (orders > 0) batches.push({ kind: "batch", campaignId: c.campaignId, orders, deadline: c.deadline });
       }
@@ -81,7 +82,7 @@ export async function keeperTasks(tranche: TrancheContract, margin?: number): Pr
     campaigns,
     pledges: pledges.map((p) => ({
       datum: p.datum,
-      adaOnly: p.utxo.output.amount.every((a) => a.unit === "lovelace"),
+      batchable: isBatchable(p, settings.params.minPledge),
     })),
     now,
     minPledge: settings.params.minPledge,

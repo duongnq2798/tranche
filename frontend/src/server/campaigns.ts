@@ -7,6 +7,7 @@ import {
   type CampaignContent,
   decisionNoteFromMetadata,
   decodeTrancheDatum,
+  isBatchable,
   nftName,
   type SettingsRef,
   settingsRefFor,
@@ -134,10 +135,18 @@ async function contentFor(policyId: string, campaignId: string) {
   return { launchTx, content };
 }
 
-/** The reviewer's note on the transaction that last moved the campaign, if it was a decision. */
+/**
+ * The reviewer's note, when the campaign's last move was the reviewer's own
+ * decision. Notes on moves anyone can make (finalize, a late review's end,
+ * refunds) are not shown: they would not be the reviewer's words.
+ */
 export async function lastDecision(c: CampaignView): Promise<DecisionView | null> {
   if (c.status.kind === "fundraising" || c.utxo.txHash === c.launchTx) return null;
+  const dep = deployment();
+  if (!dep) return null;
   try {
+    const { reviewerDecisionTx } = await import("./history");
+    if ((await reviewerDecisionTx(dep.policyId + nftName(c.id))) !== c.utxo.txHash) return null;
     const note = decisionNoteFromMetadata(await metadataOf(c.utxo.txHash));
     return note && (note.note || note.evidence) ? { txHash: c.utxo.txHash, note } : null;
   } catch {
@@ -181,6 +190,10 @@ export async function readCampaigns(): Promise<ReadResult> {
       if (!u.output.amount.some((a) => a.unit === nft && a.quantity === "1")) continue;
       campaigns.push(toView(d.campaign, { txHash: u.input.txHash, outputIndex: u.input.outputIndex }));
     } else if (d.kind === "pledge") {
+      // Count only orders a batch can fold in: an order's datum can claim any
+      // amount, so it must be backed by its own lovelace and deposit. (The
+      // minimum pledge is checked again when the batch is built.)
+      if (!isBatchable({ datum: d.pledge, utxo: u }, 0n)) continue;
       const list = pending.get(d.pledge.campaignId) ?? [];
       list.push(d.pledge.amount);
       pending.set(d.pledge.campaignId, list);

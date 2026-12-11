@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 
 import { type BuiltTx, TxBuilder } from "@meshsdk/core";
 
-import { Committee, COMMITTEE_TOKEN_NAME, type CommitteeDeployment, launchCommittee } from "./committee.js";
+import { Committee, COMMITTEE_TOKEN_NAME, type CommitteeDeployment, launchCommittee, reviewVoteTx } from "./committee.js";
 
 import { getTrancheValidator, hasBundledBlueprint } from "./contract.js";
 import type { CampaignDatum, Milestone } from "./datum.js";
@@ -296,7 +296,9 @@ async function committeeInit(args: string[]): Promise<void> {
   console.log(`  name it as reviewer with: launch ... committee:${scripts.walletPolicy}`);
 }
 
-type VoteFile = { campaignId: string; decision: string; txHash: string; partialTx: string; missing: string[] };
+// What a vote file says is only a label: `committee-sign` reads the
+// transaction itself and refuses anything other than this committee's vote.
+type VoteFile = { campaignId: string; committeeId: string; decision: string; txHash: string; partialTx: string; missing: string[] };
 
 async function finishOrSave(built: BuiltTx, provider: ChainProvider, path: string, vote: Omit<VoteFile, "txHash" | "partialTx" | "missing">, hold: boolean): Promise<void> {
   const missing = built.missing.map((k) => k.keyHash);
@@ -328,21 +330,43 @@ async function committeeVote(args: string[]): Promise<void> {
   const note = noteWords.length ? { note: noteWords.join(" ") } : undefined;
   const built = decision === "approve" ? await tranche.approve(campaignId, parts, note) : await tranche.reject(campaignId, parts, note);
   await built.sign(); // this wallet pays; if it is a member, this is also its vote
-  await finishOrSave(built, provider, `vote-${campaignId.slice(0, 8)}-${built.txHash.slice(0, 8)}.json`, { campaignId, decision }, false);
+  await finishOrSave(built, provider, `vote-${campaignId.slice(0, 8)}-${built.txHash.slice(0, 8)}.json`, { campaignId, committeeId, decision }, false);
 }
 
 async function committeeSign(args: string[]): Promise<void> {
   const path = args.find((a) => !a.startsWith("--"));
   if (!path) throw new Error("usage: committee-sign <vote file> [--hold]");
   const env = requireEnv();
-  const { wallet, provider } = await createWalletFromEnv(env);
+  const { tranche, provider, wallet } = await connect();
   const vote = JSON.parse(readFileSync(path, "utf8")) as VoteFile;
-  const builder = new TxBuilder({ network: await resolveNetwork(env, provider), provider });
+  if (!vote.committeeId) throw new Error("This vote file names no committee; ask for a new one.");
+  const committee = loadCommittee(vote.committeeId);
+  const network = await resolveNetwork(env, provider);
+  const signer = paymentKeyHash(await wallet.getChangeAddress());
+  if (!committee.members.includes(signer)) throw new Error("This wallet is not a member of that committee.");
+  const review = await reviewVoteTx({
+    cbor: vote.partialTx,
+    provider,
+    networkId: network === "mainnet" ? 1 : 0,
+    tranchePolicy: tranche.policyId,
+    walletPolicy: vote.committeeId,
+    signer,
+  });
+  if (review.campaignId !== undefined && review.campaignId !== vote.campaignId) {
+    review.problems.push(`The file says campaign ${vote.campaignId}; the transaction acts on ${review.campaignId}.`);
+  }
+  if (review.decision !== undefined && review.decision !== vote.decision) {
+    review.problems.push(`The file says "${vote.decision}"; the transaction would ${review.decision}.`);
+  }
+  if (review.problems.length > 0) {
+    throw new Error(`Not signing. This transaction is not only the committee's vote:\n  - ${review.problems.join("\n  - ")}`);
+  }
+  const builder = new TxBuilder({ network, provider });
   const built = await builder.fromCbor(vote.partialTx);
-  if (built.txHash !== vote.txHash) throw new Error("The vote file does not match its transaction.");
-  console.log(`${vote.decision} on campaign ${vote.campaignId}, tx ${built.txHash}`);
+  console.log(`Checked the transaction itself: it ${review.decision === "approve" ? "approves" : "rejects"} milestone ${review.milestone} of campaign ${review.campaignId}.`);
+  console.log(review.signerCost > 0n ? `  It costs your wallet ${fmtAda(review.signerCost)} (network fee).` : "  It costs your wallet nothing.");
   await built.sign({ signers: wallet });
-  await finishOrSave(built, provider, path, { campaignId: vote.campaignId, decision: vote.decision }, args.includes("--hold"));
+  await finishOrSave(built, provider, path, { campaignId: vote.campaignId, committeeId: vote.committeeId, decision: vote.decision }, args.includes("--hold"));
 }
 
 async function withCampaign(command: string, id: string): Promise<void> {
