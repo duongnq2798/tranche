@@ -202,3 +202,11 @@ export const PHASE_TONE: Record<Phase, "" | "live" | "paid" | "back"> = {
   failed: "back",
   completed: "paid",
 };
+
+/**
+ * True when the creator reviews their own milestones. The contract allows it;
+ * such a campaign protects backers only against a missed goal or a late review.
+ */
+export function selfReviewed(c: Pick<CampaignView, "creatorKey" | "reviewer">): boolean {
+  return c.reviewer.kind !== "committee" && c.reviewer.hash === c.creatorKey;
+}

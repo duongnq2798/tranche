@@ -4,6 +4,7 @@ Milestone escrow for crowdfunding on Cardano. Backers pledge to a project; the m
 
 - **Live app (preprod):** https://tranche-bay.vercel.app
 - **Specification:** [spec/tranche.md](spec/tranche.md)
+- **Docs:** [design](docs/DESIGN.md) · [security review](docs/SECURITY_REVIEW.md) · [testing report](docs/TESTING_REPORT.md) · [self-assessment](docs/SELF_ASSESSMENT.md) · [business model](docs/BUSINESS.md)
 - **Built with:** Aiken, MeshJS and IOG's [contracts-library](https://github.com/input-output-hk/contracts-library) (Settings, linear vesting, smart wallet), scaffolded by [cardano-init](https://github.com/input-output-hk/cardano-init).
 
 ## Team
@@ -53,6 +54,7 @@ tranche/
 ├── frontend/                   # Next.js web app (imports off-chain as a library)
 ├── blueprint/                  # CIP-57 Plutus blueprint (drop or build plutus.json here)
 ├── spec/                       # Protocol specification (plain Markdown)
+├── docs/                       # Design, security review, testing report, business model
 └── README.md
 ```
 

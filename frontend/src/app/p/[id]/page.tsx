@@ -6,7 +6,7 @@ import { ProjectActions } from "@/components/actions/ProjectActions";
 import { ChainProblem } from "@/components/ChainProblem";
 import { PhaseTag, TrancheBar, Untrusted } from "@/components/bits";
 import { explorerAddress, explorerTx } from "@/lib/config";
-import { ada, approvedCount, dateOf, milestoneName, percentRaised, phaseOf, relTime, segmentsOf, titleOf } from "@/lib/view";
+import { ada, approvedCount, dateOf, milestoneName, percentRaised, phaseOf, relTime, segmentsOf, selfReviewed, titleOf } from "@/lib/view";
 import { lastDecision, readCampaign } from "@/server/campaigns";
 import { network } from "@/server/provider";
 
@@ -64,7 +64,7 @@ export default async function Project({ params }: Props) {
       <header className="app-head">
         <div className="wrap">
           <div style={{ marginBottom: 14 }}>
-            <PhaseTag phase={phase} />
+            <PhaseTag phase={phase} c={c} />
           </div>
           <h1 className="serif">
             <Untrusted text={titleOf(c)} />
@@ -161,6 +161,13 @@ export default async function Project({ params }: Props) {
                   ? "A committee approves each milestone together from a shared wallet."
                   : "One wallet approves each milestone. Its key is fixed in the contract and cannot be swapped after launch."}
               </p>
+              {selfReviewed(c) && (
+                <p className="notice warn" role="note" style={{ marginTop: 12 }}>
+                  <b>The creator reviews their own milestones</b>
+                  Nobody else approves the payouts. Your money is still returned if the goal is missed or a review is late,
+                  but a payout cannot be stopped by an independent reviewer.
+                </p>
+              )}
             </section>
 
             {content?.story && (

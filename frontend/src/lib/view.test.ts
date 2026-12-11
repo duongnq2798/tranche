@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ada, approvedCount, type CampaignView, parseAda, phaseOf, refundOf, segmentsOf, splitPledge } from "./view";
+import { ada, approvedCount, type CampaignView, parseAda, phaseOf, refundOf, segmentsOf, selfReviewed, splitPledge } from "./view";
 
 const base: CampaignView = {
   id: "ab".repeat(28),
@@ -89,5 +89,12 @@ describe("phases and money", () => {
     const c = { ...base, pool: "4000000000", shares: "10000000000" };
     expect(refundOf(c, 100_000_000n)).toBe(40_000_000n);
     expect(refundOf(c, 10_000_000_000n)).toBe(4_000_000_000n);
+  });
+
+  it("flags a creator who reviews their own milestones", () => {
+    const reviewer = { kind: "key" as const, hash: "aa" };
+    expect(selfReviewed({ creatorKey: "aa", reviewer })).toBe(true);
+    expect(selfReviewed({ creatorKey: "bb", reviewer })).toBe(false);
+    expect(selfReviewed({ creatorKey: "aa", reviewer: { kind: "committee", policy: "aa" } })).toBe(false);
   });
 });

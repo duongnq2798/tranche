@@ -21,7 +21,7 @@ const unsupported = (name: string) => () => Promise.reject(new Error(`${name} is
 export class ProxyProvider implements IFetcher, ISubmitter, IEvaluator {
   fetchAddressUTxOs = (address: string, asset?: string) => call<never>("fetchAddressUTxOs", asset ? [address, asset] : [address]);
   fetchUTxOs = (hash: string, index?: number) => call<never>("fetchUTxOs", index === undefined ? [hash] : [hash, index]);
-  fetchProtocolParameters = (epoch: number) => call<never>("fetchProtocolParameters", [epoch]);
+  fetchProtocolParameters = (epoch?: number) => call<never>("fetchProtocolParameters", epoch === undefined || Number.isNaN(epoch) ? [] : [epoch]);
   fetchCostModels = (epoch?: number) => call<never>("fetchCostModels", epoch === undefined ? [] : [epoch]);
   fetchAccountInfo = (address: string) => call<never>("fetchAccountInfo", [address]);
   fetchBlockInfo = (hash: string) => call<never>("fetchBlockInfo", [hash]);

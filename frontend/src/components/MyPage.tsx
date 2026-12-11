@@ -198,7 +198,7 @@ export function MyPage() {
                     <b>
                       <Untrusted text={titleOf(c)} />
                     </b>
-                    <PhaseTag phase={phase} />
+                    <PhaseTag phase={phase} c={c} />
                   </div>
                   <TrancheBar campaign={c} small />
                   <p className="small" style={{ margin: "10px 0 0" }}>
@@ -223,7 +223,7 @@ export function MyPage() {
                 <b>
                   <Untrusted text={titleOf(c)} />
                 </b>
-                <PhaseTag phase={phaseOf(c, now)} />
+                <PhaseTag phase={phaseOf(c, now)} c={c} />
               </Link>
             ))}
           </div>

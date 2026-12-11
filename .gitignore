@@ -30,3 +30,7 @@ off-chain/settings.json
 
 # Vercel CLI project link
 .vercel
+
+# Local-only scripts and state (test wallets, scratch runs)
+*.local.ts
+*.local.json

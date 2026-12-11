@@ -1,0 +1,63 @@
+# Self-assessment
+
+How the project stands against the five published criteria, with the gaps we know about. Each claim points to where it can be checked.
+
+## 1. Technical execution
+
+**Done**
+- One Aiken multivalidator for every campaign and pledge (`on-chain/validators/campaign.ak`, logic in `on-chain/lib/tranche/logic.ak`). It is parameterised by its Settings instance and the vesting hash, so a deployment cannot be pointed at fake ones.
+- Each transition rebuilds the next datum and value exactly, rather than checking a few fields ([spec/tranche.md](../spec/tranche.md), "State machine").
+- Pledges are separate orders folded in by a permissionless batch, so backers in the same block never collide ([DESIGN.md](DESIGN.md), "Why batching").
+- One TypeScript library builds every transaction. The CLI, the devnet test and the web app all use it (`off-chain/src/tranche.ts`).
+- The web app keeps the provider key on the server and gives the browser an allowlisted chain proxy (`frontend/src/app/api/chain/route.ts`).
+
+**Gaps**
+- No reference script yet: each transaction carries the 8.9 KB validator.
+- No batching service runs on a timer; any visitor can batch from the project page.
+
+## 2. Innovation
+
+**Done**
+- Milestone escrow where the rules, not a person, hold the money. Backers' refunds are pro rata and need nobody's permission.
+- A missing reviewer cannot trap funds: after a milestone's deadline anyone can fail it, and refunds open.
+- Released money streams through library vesting, so a payout is visible as it happens rather than as one transfer.
+- Campaign text and reviewer notes live in transaction metadata, so the app needs no server or database, and every reviewer builds a public record of decisions.
+
+**Gaps**
+- The reviewer is trusted to judge honestly. Committees and a public record reduce the risk; they do not remove it.
+
+## 3. Completion
+
+**Done**
+- Validators are deployed on preprod. The README lists the script hashes, policy ids and addresses.
+- A full lifecycle ran on preprod with four separate wallets: launch, pledge, cancel, batch, finalize, approve, claim, reject and refund. Every transaction hash is listed in [TESTING_REPORT.md](TESTING_REPORT.md).
+- The web app is live at https://tranche-bay.vercel.app. It covers explore, project page, pledge, cancel, batch, review (approve or reject with a note), refund, claim, close and a launch wizard. It runs locally with `just frontend`, using a key from `frontend/.env.example`.
+
+**Gaps**
+- The web app's wallet path was run on preprod through its own chain proxy, with a mnemonic wallet in place of a browser wallet: pledge, cancel, and one batch of 8 orders. That run found a proxy bug that would have stopped every browser transaction. It is fixed and now has a test. Lace and Eternl themselves were not driven by a test, and they handle collateral differently.
+- No Playwright test drives the web app with a mock wallet.
+
+## 4. Security
+
+**Done**
+- The internal review found seven problems; all were fixed before preprod, each with a guarding test ([SECURITY_REVIEW.md](SECURITY_REVIEW.md)).
+- 92 Aiken tests. Most break exactly one rule and expect the validator to fail.
+- Settings can never lock or reprice money already raised: fee terms are copied at launch, and only Launch and Batch read Settings.
+- The fee is capped at 5% by the validator itself.
+
+**Gaps**
+- No external audit, and contracts-library v0.2.0 is itself pre-release and unaudited. Not for real funds yet.
+- The protocol admin key on preprod is a single key; it should be a multisig before mainnet.
+
+## 5. Use of cardano-init and contracts-library
+
+**Done**
+- The repository's first commit is the `cardano-init` scaffold, with `--contracts-library` and the Yaci devnet. Its component layout, Justfiles, `.env` seam and blueprint contract are kept.
+- `just build` and `just test` build and test every component in order, including the frontend. With `CARDANO_INIT_REQUIRE_DEVNET=1` they run the devnet end-to-end test, which fails instead of skipping when no devnet is available.
+- Three contracts-library pieces, each for its intended purpose:
+  - **Settings** for protocol parameters, with the propose, delay and apply flow;
+  - **linear vesting** for every payout;
+  - **smart wallet** as an M-of-N reviewer, accepted only on its signature-checking path.
+
+**Gaps**
+- The committee (smart-wallet reviewer) path is covered by Aiken tests but not by the devnet end-to-end test.

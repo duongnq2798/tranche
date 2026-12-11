@@ -57,8 +57,10 @@ export function Untrusted({ text, className }: { text: string; className?: strin
   return <bdi className={className}>{text}</bdi>;
 }
 
-export function PhaseTag({ phase }: { phase: Phase }) {
-  return <span className={`state ${PHASE_TONE[phase]}`}>{PHASE_LABEL[phase]}</span>;
+export function PhaseTag({ phase, c }: { phase: Phase; c?: Pick<CampaignView, "pool"> }) {
+  // A failed campaign whose pool is empty has already given everything back.
+  const label = phase === "failed" && c?.pool === "0" ? "Money returned" : PHASE_LABEL[phase];
+  return <span className={`state ${PHASE_TONE[phase]}`}>{label}</span>;
 }
 
 /** What is happening with a transaction, in words, with proof once it is in. */

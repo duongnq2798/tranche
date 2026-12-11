@@ -1,0 +1,130 @@
+# Testing report
+
+Three layers of tests, plus runs on preprod. Everything below can be re-run: the commands are given with each section.
+
+## Summary
+
+| Layer | What | Result |
+|---|---|---|
+| Validator (Aiken) | 92 tests: one per rule, most building a transaction that breaks exactly that rule | 92 passed |
+| Off-chain library | 30 unit tests (CBOR round trips, money math, metadata, Settings) | 30 passed |
+| End to end on a devnet | 1 test: two full campaigns on a Yaci devnet with five wallets | passed in 365 s |
+| Web app | 17 tests: the money math, the launch-form rules, the chain proxy allowlist | 17 passed |
+| Preprod lifecycle | Two campaigns, four wallets, every action, real ledger | 20 transactions confirmed; balances as expected |
+| Preprod, through the web app's chain proxy | Pledge, cancel, 8 pledges, one batch of 8 | 11 transactions confirmed; found and fixed one proxy bug |
+
+`just test` with `CARDANO_INIT_REQUIRE_DEVNET=1` ran every layer except the preprod runs in one go: on-chain check, off-chain tests, frontend type-check and tests, then the devnet integration test. It ended with "All tests passed". Machine: a Linux VPS (Ubuntu), Aiken 1.1.24, Node 22, Yaci DevKit 0.12.
+
+```bash
+CARDANO_INIT_REQUIRE_DEVNET=1 just test
+```
+
+## Validator
+
+```bash
+just test-on-chain     # aiken check: 92 checks, 0 errors, 0 warnings
+```
+
+The tests live in `on-chain/validators/campaign.test.ak`. They are grouped by transition: launch, batch, finalize, cancel, approve, reject, refund, close, and the mint policy. Each invariant in [spec/tranche.md](../spec/tranche.md) names the tests that cover it, and [SECURITY_REVIEW.md](SECURITY_REVIEW.md) maps each fixed finding to its test.
+
+## Off-chain library
+
+```bash
+just test-off-chain
+```
+
+| File | Tests | Covers |
+|---|---|---|
+| `src/contract.test.ts` | 17 | campaign ids and token names; datum CBOR round trips; release and refund math (each milestone's share less the fee, exact remainder at the last, pro rata refunds); launch terms; the script is bound to Settings and to the library vesting hash |
+| `src/settings.test.ts` | 6 | the Settings NFT and address from a deployment; parameter round trips; the 5% fee cap |
+| `src/metadata.test.ts` | 7 | 64-byte chunking that never splits a character; campaign and note round trips; junk and control characters are dropped |
+
+## End to end on a devnet
+
+`src/contract.integration.test.ts` runs on a fresh Yaci devnet with five wallets: the protocol admin, a creator, a reviewer and two backers.
+
+- **Campaign A succeeds.** Two backers pledge. A pledge is cancelled, and a stranger's attempt to cancel it is refused. Anyone batches. Finalize is refused before the deadline, then succeeds. The creator's attempt to approve in the reviewer's place is refused. The reviewer approves milestone 1 with a note; the creator claims the vested stream; milestone 2 is approved. The creator closes the campaign.
+- **Campaign B fails.** Milestone 1 is approved; a stranger's early reject is refused; the reviewer rejects milestone 2. The protocol is then **paused** through Settings (propose, wait, apply), and both backers still refund: 18 ADA and 42 ADA, exactly their pro-rata share of the 60 ADA left. The creator closes the campaign.
+
+```bash
+just test-integration
+```
+
+## On preprod: the full lifecycle
+
+`off-chain/scripts/preprod-lifecycle.ts` ran every action of the protocol on preprod against the deployment in the README, with four separate wallets: the creator (the deploy wallet), a reviewer, and two backers. Each hash below links to the transaction; the full log is `off-chain/deployments/preprod-lifecycle.json`.
+
+- **Campaign A** [`a58e78b1c644…`](https://tranche-bay.vercel.app/p/a58e78b1c644d68113510c52e750b40dc1ac44eddddcf8c4a73a0001) completed: 110 ADA raised, 110 ADA released in two milestones.
+- **Campaign B** [`d87e65447d3d…`](https://tranche-bay.vercel.app/p/d87e65447d3d67096572130609c0a2b8dcdb6755c4eb53abd10d0001) failed at milestone 2: 40 ADA released, then the backers took back the other 60 ADA, exactly 30:70 like their shares. Pool and shares ended at 0.
+
+```bash
+cd off-chain && npx tsx scripts/preprod-lifecycle.ts
+```
+
+| Step | Signed by | Transaction | Size (bytes) | Fee (ADA) | Memory / CPU of the per-tx limit |
+|---|---|---|---|---|---|
+| Fund the three test wallets | creator | [`acf61dc31e0e…`](https://preprod.cardanoscan.io/transaction/acf61dc31e0efa4b17c90044dd419a1f24b38a5c7b075d6dc7849c2d0179e4a2) | 618 | 0.18 | — |
+| Launch A: goal 100 ADA, milestones 40% / 60% | creator | [`d87e65447d3d…`](https://preprod.cardanoscan.io/transaction/d87e65447d3d67096572130609c0a2b8dcdb6755c4eb53abd10d1d3c14719055) | 10,422 | 0.65 | 2.5% / 1.6% |
+| Launch B: same terms | creator | [`a7cdeb11316d…`](https://preprod.cardanoscan.io/transaction/a7cdeb11316d80db0f12ef9a9e798fdfef5fdfa95502c4fda3fb1436b31b0f66) | 10,465 | 0.65 | 2.5% / 1.6% |
+| Pledge order, 60 ADA to A | backer 1 | [`372ac1362365…`](https://preprod.cardanoscan.io/transaction/372ac1362365317a48be6fdd711ca8afa8ef61ab7d8c5a953237eb55ad875c45) | 427 | 0.17 | — |
+| Pledge order, 50 ADA to A | backer 2 | [`652dd400ec86…`](https://preprod.cardanoscan.io/transaction/652dd400ec86aec84993da8855635f19289fd5aaf6a2748ea7edfde9a8e0f9c0) | 427 | 0.17 | — |
+| Pledge order, 30 ADA to B | backer 1 | [`1bb02ab9942b…`](https://preprod.cardanoscan.io/transaction/1bb02ab9942b12a5ef820f5970770f7e2448d97ed9c23a429baef7b36584a560) | 427 | 0.17 | — |
+| Pledge order, 70 ADA to B | backer 2 | [`84fd671db62c…`](https://preprod.cardanoscan.io/transaction/84fd671db62cb30328fc2de7839eda0329c6ebb38e530a7d4c5d7f4253625371) | 427 | 0.17 | — |
+| Pledge order, 10 ADA to A | backer 1 | [`376698d1127a…`](https://preprod.cardanoscan.io/transaction/376698d1127a2fb1d03620f6cb3b13fc97cb3378671856f33c97ed4e3cb194c9) | 427 | 0.17 | — |
+| Cancel that 10 ADA order before it is batched | backer 1 | [`5a3e002dd1d8…`](https://preprod.cardanoscan.io/transaction/5a3e002dd1d8a110d5c4933926c13bf8a52c2e7a5ffe0416a578cd25a1b01784) | 9,358 | 0.57 | 0.4% / 0.2% |
+| Batch A: 2 orders in, 110 shares out | backer 2 (anyone) | [`dd2ce963dd24…`](https://preprod.cardanoscan.io/transaction/dd2ce963dd24312c0ac91354e958afdb6f947a3bf96f8cc285ba56bf4cf3df7e) | 10,332 | 0.70 | 6.1% / 3.9% |
+| Batch B: 2 orders in, 100 shares out | backer 2 (anyone) | [`4a46a73f0dcf…`](https://preprod.cardanoscan.io/transaction/4a46a73f0dcfa461b266bc0b4487fc61b78ffdf571760c499f4953b06285c577) | 10,332 | 0.70 | 6.0% / 3.8% |
+| Finalize A after the deadline: goal met | backer 1 (anyone) | [`aa94eded62f9…`](https://preprod.cardanoscan.io/transaction/aa94eded62f95f675d6de8221f57301403f9fd45847ab4bdfb3d760d2c40e65b) | 9,824 | 0.60 | 1.1% / 0.8% |
+| Finalize B: goal met | backer 1 (anyone) | [`cf4aa19844de…`](https://preprod.cardanoscan.io/transaction/cf4aa19844decb8d8adc97ea06246c8bb83e2e5db2fb54a9f4138bcc45149d0b) | 9,818 | 0.60 | 1.1% / 0.8% |
+| Approve A milestone 1 with a note: 44 ADA to a vesting stream, fee to the fee address | reviewer | [`41112d685007…`](https://preprod.cardanoscan.io/transaction/41112d685007465f3916469f276a2093f6260646290c3f1b1a50bb983ed2145d) | 10,217 | 0.64 | 2.2% / 1.5% |
+| Approve B milestone 1: 40 ADA to a vesting stream | reviewer | [`a2f19ad06b99…`](https://preprod.cardanoscan.io/transaction/a2f19ad06b9995842ed38404b9935388ce3fc8d72177be11540415a4f9615611) | 10,181 | 0.64 | 2.3% / 1.5% |
+| Claim A's first stream after it vested | creator | [`5c08677566ca…`](https://preprod.cardanoscan.io/transaction/5c08677566ca12f1f4e386a3727afd58845432947150d60b0ea17360926deacc) | 2,261 | 0.26 | 0.4% / 0.3% |
+| Approve A milestone 2: the remaining 66 ADA; A completed | reviewer | [`a14934478fe8…`](https://preprod.cardanoscan.io/transaction/a14934478fe8cd04afb22a6c9d11eb2fe87c12eaeac46a6c537e73eb773370b0) | 10,175 | 0.64 | 2.3% / 1.5% |
+| Reject B milestone 2 with a note; B failed | reviewer | [`1b8248174bec…`](https://preprod.cardanoscan.io/transaction/1b8248174becb58eab18e8b553bda3219dfbc1c06f8288f7dc4ae82722d78e1f) | 9,952 | 0.61 | 1.2% / 0.9% |
+| Refund from B: burns 30 shares, gets 18 ADA | backer 1 | [`b9dfa4f9aced…`](https://preprod.cardanoscan.io/transaction/b9dfa4f9acedf398c703fe91a830cc0b08f712d68dd599981624b2adf669dc18) | 9,905 | 0.62 | 1.7% / 1.1% |
+| Refund from B: burns 70 shares, gets 42 ADA (the rest of the pool) | backer 2 | [`f0acb17773d7…`](https://preprod.cardanoscan.io/transaction/f0acb17773d7a0b62532e74b388bec864f63bd6f243a8a0eb70ad33faf38f692) | 9,899 | 0.62 | 1.8% / 1.2% |
+
+What the numbers show:
+- Every Tranche transaction is about 9.4–10.5 KB, under the 16 KB limit. Most of that is the validator itself (8.9 KB), carried in each transaction because there is no reference script yet. A reference script would shrink each to about 1.5 KB. It would lower the fee by roughly a third, not more, because the ledger also charges per byte of a referenced script.
+- Fees are 0.57–0.70 ADA per Tranche action; a pledge order, which runs no script, costs 0.17 ADA.
+- Execution stays far under the limits: a batch of 2 orders uses 6% of the memory limit; any other action under 3%.
+- Pledge orders are plain payments to the script; no script runs until they are batched or cancelled.
+
+## On preprod, through the web app's chain proxy
+
+The browser never holds a provider key: it builds transactions with the same library and reaches the chain only through the app's `/api/chain`. To test that path without clicking through a wallet extension, `frontend/scripts/proxy-check.ts` ran the app's own `ProxyProvider` and the Tranche library against a production build of the app, with a mnemonic wallet in place of the CIP-30 wallet. It used 296 proxy calls.
+
+On the public test project [`7375843109…`](https://tranche-bay.vercel.app/p/7375843109951fe0c1c6d69dec8ae1174c0e55a600fd88516b150001):
+
+| Step | Transaction |
+|---|---|
+| Pledge 5 ADA | [`0ebf8f7e5820…`](https://preprod.cardanoscan.io/transaction/0ebf8f7e5820a18c6f1f3821d13cf9d7cd68446084e085b5a0efd8358323d1c4) |
+| Cancel it | [`7e068809f403…`](https://preprod.cardanoscan.io/transaction/7e068809f403063abebcd2cf59a090226a7d67c3937b53cf8f6280d8f8b75b2e) |
+| Pledge 5 ADA eight times | [`57224bba64d1…`](https://preprod.cardanoscan.io/transaction/57224bba64d14a1e2582cc5739f0539f483a0b6207691aa58e5d07ab1a0576f6), [`fb5fe96b94d0…`](https://preprod.cardanoscan.io/transaction/fb5fe96b94d0192bbbaa8beb9b26b7a3c272e0e14d08127937cba7b327af8d53), [`6bdebc9ca04a…`](https://preprod.cardanoscan.io/transaction/6bdebc9ca04a583f73cf08b3eec02fbb7541670f98363e497e3e72abcaf55323), [`f388a2c89124…`](https://preprod.cardanoscan.io/transaction/f388a2c891249fce53e0b5ccfae6e4b854ea57e5d9c6d2b67b8f9a7a052dcb53), [`88f2f077f4ea…`](https://preprod.cardanoscan.io/transaction/88f2f077f4ea4fe780e99d19a13a960b5ae8900f082ba5ee5ee9cfbbb564f2f8), [`e549ce0ba1a3…`](https://preprod.cardanoscan.io/transaction/e549ce0ba1a3cd34e895c6ca66cb6f59bcd1fce4f054b07ff2e693f1b05c25b9), [`98b575f98897…`](https://preprod.cardanoscan.io/transaction/98b575f9889730514c5ebad73ef9fb08229611839f694d24ff3ec334474764d1), [`36d119371ced…`](https://preprod.cardanoscan.io/transaction/36d119371ced574ac88fbd3f765649eb24d6d252b592325fe779e1a500d7673e) |
+| **Batch all 8 orders in one transaction** | [`832786c449eb…`](https://preprod.cardanoscan.io/transaction/832786c449eb53255ac9030db7a41b29293c790f7c6e7b1c1c2786718adc53b4): 11,472 bytes, 0.92 ADA, 17.7% of the memory limit, 11.4% of the CPU limit |
+
+The project's raised total went from 25 to 65 ADA, read back through the proxy.
+
+**This run found a bug in the deployed app.** The proxy refused Mesh's `fetchProtocolParameters()` call. Mesh calls it with no epoch, JSON turns the missing argument into `null`, and the allowlist rejected `null`, so every wallet transaction from the browser would have failed before signing. The fix:
+- treats `null` as "not given";
+- moves the allowlist to `frontend/src/server/chain-allowlist.ts`;
+- also stops inherited names such as `constructor` from passing the check;
+- is guarded by `chain-allowlist.test.ts`.
+
+The run above is from the fixed build.
+
+### Batch size
+
+| Orders in one batch | Size (bytes) | Memory of limit | CPU of limit |
+|---|---|---|---|
+| 2 | 10,332 | 6.1% | 3.9% |
+| 8 | 11,472 | 17.7% | 11.4% |
+
+Each extra order adds about 190 bytes and 1.9% of the memory limit. By that rate, transaction size is the binding limit, at roughly 30 orders per batch, while the validator is carried in each transaction. With a reference script, memory becomes the limit at roughly 50. The reference batcher takes 8 at a time.
+
+## Known gaps
+
+- **Browser wallets.** The proxy run used a mnemonic wallet. Lace and Eternl were not driven end to end by a test; collateral handling differs between them.
+- **No Playwright test** drives the pages with a mock CIP-30 wallet.
+- **The committee reviewer** (smart wallet, M-of-N) is covered by Aiken tests but not by the devnet or preprod runs.
+- **The fee output.** A 1% fee below 1 ADA must still be paid as a 1 ADA output, the ledger's minimum. The campaign pays only the exact fee; the wallet that submits the approval (the reviewer) tops up the rest, up to 1 ADA per approval on tranches under 100 ADA.

@@ -1,0 +1,51 @@
+{
+  "network": "preprod",
+  "txs": {
+    "fund": "acf61dc31e0efa4b17c90044dd419a1f24b38a5c7b075d6dc7849c2d0179e4a2",
+    "launchA": "d87e65447d3d67096572130609c0a2b8dcdb6755c4eb53abd10d1d3c14719055",
+    "launchB": "a7cdeb11316d80db0f12ef9a9e798fdfef5fdfa95502c4fda3fb1436b31b0f66",
+    "pledgeA_alice_60": "372ac1362365317a48be6fdd711ca8afa8ef61ab7d8c5a953237eb55ad875c45",
+    "pledgeA_bob_50": "652dd400ec86aec84993da8855635f19289fd5aaf6a2748ea7edfde9a8e0f9c0",
+    "pledgeB_alice_30": "1bb02ab9942b12a5ef820f5970770f7e2448d97ed9c23a429baef7b36584a560",
+    "pledgeB_bob_70": "84fd671db62cb30328fc2de7839eda0329c6ebb38e530a7d4c5d7f4253625371",
+    "pledgeA_alice_10_extra": "376698d1127a2fb1d03620f6cb3b13fc97cb3378671856f33c97ed4e3cb194c9",
+    "cancel_alice_10": "5a3e002dd1d8a110d5c4933926c13bf8a52c2e7a5ffe0416a578cd25a1b01784",
+    "batchA": "dd2ce963dd24312c0ac91354e958afdb6f947a3bf96f8cc285ba56bf4cf3df7e",
+    "batchB": "4a46a73f0dcfa461b266bc0b4487fc61b78ffdf571760c499f4953b06285c577",
+    "finalizeA": "aa94eded62f95f675d6de8221f57301403f9fd45847ab4bdfb3d760d2c40e65b",
+    "finalizeB": "cf4aa19844decb8d8adc97ea06246c8bb83e2e5db2fb54a9f4138bcc45149d0b",
+    "approveA_m1": "41112d685007465f3916469f276a2093f6260646290c3f1b1a50bb983ed2145d",
+    "approveB_m1": "a2f19ad06b9995842ed38404b9935388ce3fc8d72177be11540415a4f9615611",
+    "claimA_m1": "5c08677566ca12f1f4e386a3727afd58845432947150d60b0ea17360926deacc",
+    "approveA_m2": "a14934478fe8cd04afb22a6c9d11eb2fe87c12eaeac46a6c537e73eb773370b0",
+    "rejectB_m2": "1b8248174becb58eab18e8b553bda3219dfbc1c06f8288f7dc4ae82722d78e1f",
+    "refundB_alice": "b9dfa4f9acedf398c703fe91a830cc0b08f712d68dd599981624b2adf669dc18",
+    "refundB_bob": "f0acb17773d7a0b62532e74b388bec864f63bd6f243a8a0eb70ad33faf38f692"
+  },
+  "actors": {
+    "creator": "addr_test1qp98e79g6xxz5flzyejqggw8uww7xawaqf73qvddwa6xg9plmufn7ka57v0w0d2gqfcn6waks9z9udpcu6s8f622dmtqlf4v0x",
+    "reviewer": "addr_test1qpfhwrkayvn5z7rhjv6a69g2a854v5jtplxsmjtflgw978tlm29nsv5xy6gdqguayq3n2upz9n9gyp0ayt4s87cguhhssnczrz",
+    "alice": "addr_test1qze0af3kne2tnsd4h9mqf87mz7dgp57a4se6pp9j5xu8h8unrwwdvtlaa5hhehezc0qmmtjwny8y48aldv8c8qqgq0gq8e24ue",
+    "bob": "addr_test1qrzwmmfvztzen7lx6tmmp3x6a397klcrpwduvacpv5hdx0p4exy22tcgu73av6tfdqqprj4qdhgmffrrm0yxv80jfqaqqcwn2r"
+  },
+  "campaigns": {
+    "A": "a58e78b1c644d68113510c52e750b40dc1ac44eddddcf8c4a73a0001",
+    "B": "d87e65447d3d67096572130609c0a2b8dcdb6755c4eb53abd10d0001"
+  },
+  "deadline": 1796971760000,
+  "refundB_alice_lovelace": "18000000",
+  "refundB_bob_lovelace": "42000000",
+  "final": {
+    "A": {
+      "status": "completed",
+      "released": "110000000",
+      "pool": "0"
+    },
+    "B": {
+      "status": "failed",
+      "released": "40000000",
+      "pool": "0",
+      "shares": "0"
+    }
+  }
+}

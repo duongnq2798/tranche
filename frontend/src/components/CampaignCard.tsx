@@ -14,7 +14,7 @@ export function CampaignCard({ c, now }: { c: CampaignView; now: number }) {
         : null;
   return (
     <Link className="p-card" href={`/p/${c.id}`}>
-      <PhaseTag phase={phase} />
+      <PhaseTag phase={phase} c={c} />
       <h2>
         <Untrusted text={titleOf(c)} />
       </h2>

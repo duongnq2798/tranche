@@ -1,0 +1,20 @@
+{
+  "app": "http://127.0.0.1:3418",
+  "campaign": "7375843109951fe0c1c6d69dec8ae1174c0e55a600fd88516b150001",
+  "txs": {
+    "pledge_5": "0ebf8f7e5820a18c6f1f3821d13cf9d7cd68446084e085b5a0efd8358323d1c4",
+    "cancel_5": "7e068809f403063abebcd2cf59a090226a7d67c3937b53cf8f6280d8f8b75b2e",
+    "pledge_5_1": "57224bba64d14a1e2582cc5739f0539f483a0b6207691aa58e5d07ab1a0576f6",
+    "pledge_5_2": "fb5fe96b94d0192bbbaa8beb9b26b7a3c272e0e14d08127937cba7b327af8d53",
+    "pledge_5_3": "6bdebc9ca04a583f73cf08b3eec02fbb7541670f98363e497e3e72abcaf55323",
+    "pledge_5_4": "f388a2c891249fce53e0b5ccfae6e4b854ea57e5d9c6d2b67b8f9a7a052dcb53",
+    "pledge_5_5": "88f2f077f4ea4fe780e99d19a13a960b5ae8900f082ba5ee5ee9cfbbb564f2f8",
+    "pledge_5_6": "e549ce0ba1a3cd34e895c6ca66cb6f59bcd1fce4f054b07ff2e693f1b05c25b9",
+    "pledge_5_7": "98b575f9889730514c5ebad73ef9fb08229611839f694d24ff3ec334474764d1",
+    "pledge_5_8": "36d119371ced574ac88fbd3f765649eb24d6d252b592325fe779e1a500d7673e",
+    "batch": "832786c449eb53255ac9030db7a41b29293c790f7c6e7b1c1c2786718adc53b4"
+  },
+  "raisedBefore": "25000000",
+  "raisedAfter": "65000000",
+  "proxyCalls": 296
+}
