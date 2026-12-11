@@ -105,10 +105,10 @@ Tranche uses three contracts from IOG's [contracts-library](https://github.com/i
 - **A late review fails the campaign.** After a milestone's deadline, anyone can reject it. A reviewer who vanishes leads to refunds, not to locked funds.
 - **Shares are tokens.** One share per pledged lovelace, minted to the backer. Refunds are pro rata to shares, and the last holder takes the remainder, so rounding never strands a lovelace. Shares are transferable, which keeps the escrow simple but means whoever holds them can refund.
 - **Released money cannot be clawed back.** A tranche belongs to the creator once approved. Streaming smooths the payout; it does not reverse it. Backers are protected on what has not been released, which the app says in plain words.
+- **The script is read, not carried.** It is published once as a reference script, in an output at an address no transaction can spend from (a native script valid only before slot 0), so nobody, the deployer included, can remove it. Transactions shrink from about 10 KB to 0.5–2.6 KB, fees fall by 29–45%, and a batch fits about 50 pledges instead of 30. The library still accepts no reference and attaches the script, so a fresh deployment works before its script is published.
 - **No backend.** Campaign data is the chain; campaign text is transaction metadata. The hosted app is a convenience: anyone can run it with their own provider key (`just frontend`), or use the CLI.
 
 ## What is not built yet
 
 - A batcher service. Batch is permissionless and the project page offers it to any visitor; there is no operator bot running it on a timer.
-- A reference script. Transactions include the validator (about 8.9 KB), which fits the 16 KB limit but makes each transaction larger and costlier than it needs to be.
 - An external audit. See [SECURITY_REVIEW.md](SECURITY_REVIEW.md).

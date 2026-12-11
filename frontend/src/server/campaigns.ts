@@ -25,6 +25,7 @@ export type Deployment = {
   trancheAddress: string;
   policyId: string;
   vestingHash: string;
+  scriptRef: { txHash: string; outputIndex: number } | null;
 };
 
 let deploymentCache: Deployment | null | undefined;
@@ -44,6 +45,7 @@ export function deployment(): Deployment | null {
     trancheAddress: resolvePlutusScriptAddress(script, networkId),
     policyId,
     vestingHash,
+    scriptRef: d.trancheScriptRef ?? null,
   };
   return deploymentCache;
 }

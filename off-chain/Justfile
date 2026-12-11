@@ -37,6 +37,12 @@ dev: _install
 settings-init delay="0": _install
     npx tsx src/cli.ts settings-init {{delay}}
 
+# Publish the Tranche script once as a reference script (about 39 ADA, locked
+# for good at an address nobody can spend from) and record it in the
+# deployment file. Every transaction after that is about 8.9 KB smaller.
+publish-script: _install
+    npx tsx src/cli.ts publish-script
+
 # Pause the protocol (blocks launches and batches only): propose, then apply.
 pause: _install
     npx tsx src/cli.ts pause

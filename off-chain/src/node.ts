@@ -229,7 +229,13 @@ export async function createTrancheFromEnv(options: {
   const network = await resolveNetwork(env, provider);
 
   const settings = new ProtocolSettings({ provider, wallet, network, deployment });
-  const tranche = new TrancheContract({ provider, network, wallet, settings: settings.ref });
+  const tranche = new TrancheContract({
+    provider,
+    network,
+    wallet,
+    settings: settings.ref,
+    scriptRef: deployment.trancheScriptRef,
+  });
 
   return { tranche, settings, wallet, provider };
 }

@@ -42,6 +42,7 @@ Every value can be checked on [preprod Cardanoscan](https://preprod.cardanoscan.
 | Settings script address | [`addr_test1wq5qll2z3cu5vxnh2jmuedapr389ng4kuwc8v92kd2jhxjshqscv6`](https://preprod.cardanoscan.io/address/addr_test1wq5qll2z3cu5vxnh2jmuedapr389ng4kuwc8v92kd2jhxjshqscv6) |
 | Settings launch transaction | [`7375843109951fe0c1c6d69dec8ae1174c0e55a600fd88516b15f0e293e13270`](https://preprod.cardanoscan.io/transaction/7375843109951fe0c1c6d69dec8ae1174c0e55a600fd88516b15f0e293e13270) |
 | Settings admin key hash (proposes and applies changes, 1 h delay) | `4a7cf8a8d18c2a27e226640421c7e39de375dd027d1031ad77746414` |
+| Tranche reference script (read by every transaction; the address can never be spent from) | [`58ec58dc…#0`](https://preprod.cardanoscan.io/transaction/58ec58dc7812778f05b611edd1a01684d8c9050275e608a63259ef4a8f7a0202) at `addr_test1wp8v2rexyjaxyppmaezyfz7fkwy059ewpde7l9xr4vhcp9qvrkvl0` |
 | Linear vesting (contracts-library), script hash | `22de5b9b3db7c2e9f7cef943d5c8a6e667193114328c9676276a8bb1` |
 | Linear vesting script address (released tranches stream from here) | [`addr_test1wq3dukum8kmu960hemu584wg5mnxwxf3zsege9nkya4ghvg0mmkaq`](https://preprod.cardanoscan.io/address/addr_test1wq3dukum8kmu960hemu584wg5mnxwxf3zsege9nkya4ghvg0mmkaq) |
 
@@ -106,6 +107,7 @@ just -f off-chain/Justfile campaign batch <project-id>      # add waiting pledge
 just -f off-chain/Justfile campaign approve <project-id>    # as the reviewer
 just -f off-chain/Justfile claim                            # as the creator: collect what has streamed
 just -f off-chain/Justfile settings-init 3600000            # deploy your own Settings instance (1 hour change delay)
+just -f off-chain/Justfile publish-script                   # then publish the Tranche script once as a reference script
 ```
 
 ## How it is built

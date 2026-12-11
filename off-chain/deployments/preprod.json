@@ -4,5 +4,9 @@
     "outputIndex": 0
   },
   "authKeyHash": "4a7cf8a8d18c2a27e226640421c7e39de375dd027d1031ad77746414",
-  "applyDelay": 3600000
+  "applyDelay": 3600000,
+  "trancheScriptRef": {
+    "txHash": "58ec58dc7812778f05b611edd1a01684d8c9050275e608a63259ef4a8f7a0202",
+    "outputIndex": 0
+  }
 }

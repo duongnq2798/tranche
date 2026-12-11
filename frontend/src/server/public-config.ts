@@ -17,6 +17,7 @@ export function publicConfig(): PublicConfig {
     settings: dep?.settings ?? null,
     trancheAddress: dep?.trancheAddress ?? null,
     policyId: dep?.policyId ?? null,
+    scriptRef: dep?.scriptRef ?? null,
     online: setup.ok,
     repo: REPO_URL,
   };

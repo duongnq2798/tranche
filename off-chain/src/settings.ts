@@ -76,6 +76,12 @@ export type SettingsDeployment = {
   authKeyHash: string;
   /** Minimum ms between a proposal's validity window and its apply. */
   applyDelay: number;
+  /**
+   * The unspendable output holding the Tranche script as a reference script,
+   * once published (`publish-script`). Transactions then read the script
+   * instead of carrying it.
+   */
+  trancheScriptRef?: { txHash: string; outputIndex: number };
 };
 
 /** The current value and any pending proposal. */

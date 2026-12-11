@@ -9,11 +9,13 @@ Three layers of tests, plus runs on preprod. Everything below can be re-run: the
 | Validator (Aiken) | 92 tests: one per rule, most building a transaction that breaks exactly that rule | 92 passed |
 | Off-chain library | 30 unit tests (CBOR round trips, money math, metadata, Settings) | 30 passed |
 | End to end on a devnet | 1 test: two full campaigns on a Yaci devnet with five wallets | passed in 365 s |
-| Web app | 17 tests: the money math, the launch-form rules, the chain proxy allowlist | 17 passed |
+| Web app | 18 tests: the money math, the launch-form rules, display helpers, the chain proxy allowlist | 18 passed |
 | Preprod lifecycle | Two campaigns, four wallets, every action, real ledger | 20 transactions confirmed; balances as expected |
 | Preprod, through the web app's chain proxy | Pledge, cancel, 8 pledges, one batch of 8 | 11 transactions confirmed; found and fixed one proxy bug |
+| Preprod, with the reference script | The same run, reading the script instead of carrying it | 11 transactions confirmed; Tranche transactions 4–20 times smaller |
+| Preprod, over Koios with no key | Pledge, cancel, pledge, batch | 4 transactions confirmed |
 
-`just test` with `CARDANO_INIT_REQUIRE_DEVNET=1` ran every layer except the preprod runs in one go: on-chain check, off-chain tests, frontend type-check and tests, then the devnet integration test. It ended with "All tests passed". Machine: a Linux VPS (Ubuntu), Aiken 1.1.24, Node 22, Yaci DevKit 0.12.
+`just test` with `CARDANO_INIT_REQUIRE_DEVNET=1`, run on a fresh clone of the GitHub repository, ran every layer except the preprod runs in one go: on-chain check, off-chain tests, frontend type-check and tests, then the devnet integration test. It ended with "All tests passed". Machine: a Linux VPS (Ubuntu), Aiken 1.1.24, Node 22, Yaci DevKit 0.12.
 
 ```bash
 CARDANO_INIT_REQUIRE_DEVNET=1 just test
@@ -85,7 +87,7 @@ cd off-chain && npx tsx scripts/preprod-lifecycle.ts
 | Refund from B: burns 70 shares, gets 42 ADA (the rest of the pool) | backer 2 | [`f0acb17773d7…`](https://preprod.cardanoscan.io/transaction/f0acb17773d7a0b62532e74b388bec864f63bd6f243a8a0eb70ad33faf38f692) | 9,899 | 0.62 | 1.8% / 1.2% |
 
 What the numbers show:
-- Every Tranche transaction is about 9.4–10.5 KB, under the 16 KB limit. Most of that is the validator itself (8.9 KB), carried in each transaction because there is no reference script yet. A reference script would shrink each to about 1.5 KB. It would lower the fee by roughly a third, not more, because the ledger also charges per byte of a referenced script.
+- Every Tranche transaction in this run is about 9.4–10.5 KB, under the 16 KB limit. Most of that is the validator itself (8.9 KB), carried in each transaction. The script has since been published as a reference script; see "With the reference script" below for the same steps at a fraction of the size.
 - Fees are 0.57–0.70 ADA per Tranche action; a pledge order, which runs no script, costs 0.17 ADA.
 - Execution stays far under the limits: a batch of 2 orders uses 6% of the memory limit; any other action under 3%.
 - Pledge orders are plain payments to the script; no script runs until they are batched or cancelled.
@@ -115,6 +117,20 @@ The run above is from the fixed build.
 
 **The same path over Koios.** The app also runs on Koios instead of Blockfrost, with no key at all, on Koios's free public tier. A production build started with only `KOIOS_URL=https://preprod.koios.rest/api/v1` set served the project list and pages, and a shorter proxy run went through it: [pledge](https://preprod.cardanoscan.io/transaction/69fd6a4c86357981de4e377cc8d80f403d7da9eb79344554c1afd86d05afc528), [cancel](https://preprod.cardanoscan.io/transaction/32cb27bfce87dcc65806f13cbfb92ea000b409b330ccd9c7742668e11434fe61), [pledge](https://preprod.cardanoscan.io/transaction/57da6d69c5bc8dfa49be645232efeafeeedbb92f839e12329f9f43fdd6364b26) and [batch](https://preprod.cardanoscan.io/transaction/356b73e99c3519cb20c91bb4e31d45d4b5127f1a602b89d567af162b9caec8fc) (`off-chain/deployments/preprod-proxy-check-koios.json`). Before this run the app required a Koios token; it now works without one.
 
+## With the reference script
+
+After the runs above, the Tranche script was published once as a reference script, in transaction [`58ec58dc7812…`](https://preprod.cardanoscan.io/transaction/58ec58dc7812778f05b611edd1a01684d8c9050275e608a63259ef4a8f7a0202). Its output sits at `addr_test1wp8v2rexyjaxyppmaezyfz7fkwy059ewpde7l9xr4vhcp9qvrkvl0`, the address of a native script that is valid only before slot 0, so no transaction can ever spend it and take the script away. It holds 39.36 ADA, the minimum for an output carrying 8,927 bytes of script. Every transaction now points at that output instead of carrying the script (`scriptRef` in `off-chain/deployments/preprod.json`). The devnet end-to-end test runs this way too: it publishes the script first, and checks that a batch stays under 4 KB.
+
+The proxy run was repeated with the reference script (`off-chain/deployments/preprod-proxy-check-ref.json`):
+
+| Step | Before: size, fee | With the reference script: size, fee | Transaction |
+|---|---|---|---|
+| Pledge 5 ADA (runs no script) | 0.17 ADA | 427 bytes, 0.17 ADA | [`287f6f2bdfb3…`](https://preprod.cardanoscan.io/transaction/287f6f2bdfb3f3afebe838f04ceddf9d6acc14f5b12478f9ecb8515d0b5bdc3d) |
+| Cancel it | 9,358 bytes, 0.57 ADA | **469 bytes, 0.32 ADA** | [`b2c63fb2544a…`](https://preprod.cardanoscan.io/transaction/b2c63fb2544abbdfdbd3f2b8a0cc5906472059b02dc987f4521437763d60f9c2) |
+| Batch 8 orders | 11,472 bytes, 0.92 ADA | **2,578 bytes, 0.66 ADA** | [`feafeaf891ba…`](https://preprod.cardanoscan.io/transaction/feafeaf891ba0cc33ac5353e7828367ef82446da615ba020d8e3854f9ff61d61) |
+
+The fee falls by 29–45%, not in line with the size, because the ledger charges for a referenced script by its size too. Execution units do not change (17.3% of the memory limit for the batch of 8).
+
 ### Batch size
 
 | Orders in one batch | Size (bytes) | Memory of limit | CPU of limit |
@@ -122,7 +138,7 @@ The run above is from the fixed build.
 | 2 | 10,332 | 6.1% | 3.9% |
 | 8 | 11,472 | 17.7% | 11.4% |
 
-Each extra order adds about 190 bytes and 1.9% of the memory limit. By that rate, transaction size is the binding limit, at roughly 30 orders per batch, while the validator is carried in each transaction. With a reference script, memory becomes the limit at roughly 50. The reference batcher takes 8 at a time.
+Each extra order adds about 190 bytes and 1.9% of the memory limit. With the validator carried in each transaction, size was the binding limit, at roughly 30 orders per batch. With the reference script, memory is the limit, at roughly 50. The reference batcher takes 8 at a time.
 
 ## Known gaps
 

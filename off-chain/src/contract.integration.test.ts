@@ -123,9 +123,19 @@ type Actor = { wallet: MeshWallet; address: string; tranche: TrancheContract };
     const ref: SettingsRef = settings.ref;
     expect((await settings.read()).params).toMatchObject({ paused: false, feeBps: 100 });
 
+    // Publish the Tranche script once as a reference script; every actor below
+    // reads it from there instead of carrying it in each transaction.
+    const publisher = new TrancheContract({ provider, network, wallet: admin.wallet, settings: ref });
+    const published = await publisher.publishScript();
+    await run(published.built, admin.address);
+    const scriptRef = published.scriptRef;
+    const [vault] = await provider.fetchUTxOs(scriptRef.txHash, scriptRef.outputIndex);
+    expect(vault?.output.address).toBe(publisher.scriptVaultAddress);
+    expect(vault?.output.scriptHash).toBe(publisher.policyId);
+
     const actor = async (): Promise<Actor> => {
       const w = await newWallet();
-      return { ...w, tranche: new TrancheContract({ provider, network, wallet: w.wallet, settings: ref }) };
+      return { ...w, tranche: new TrancheContract({ provider, network, wallet: w.wallet, settings: ref, scriptRef }) };
     };
     const creator = await actor();
     const reviewer = await actor();
@@ -175,7 +185,10 @@ type Actor = { wallet: MeshWallet; address: string; tranche: TrancheContract };
     await run(await alice.tranche.cancelPledge(extra), alice.address);
 
     // Anyone batches: here Bob folds both orders of each campaign in.
-    await run(await bob.tranche.batch(a.campaignId), bob.address);
+    const batchA = await bob.tranche.batch(a.campaignId);
+    // The 8.9 KB script is read from the reference output, not carried.
+    expect(batchA.tx.length / 2).toBeLessThan(4_000);
+    await run(batchA, bob.address);
     await run(await bob.tranche.batch(b.campaignId), bob.address);
     expect(await alice.tranche.listPledges()).toHaveLength(0);
     expect(await alice.tranche.shareBalance(a.campaignId)).toBe(60n * ADA);

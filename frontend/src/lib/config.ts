@@ -7,6 +7,8 @@ export type PublicConfig = {
   settings: SettingsRef | null;
   trancheAddress: string | null;
   policyId: string | null;
+  /** The output holding the Tranche script as a reference script, once published. */
+  scriptRef: { txHash: string; outputIndex: number } | null;
   /** Whether the server has a chain provider. */
   online: boolean;
   repo: string;

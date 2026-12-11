@@ -105,13 +105,14 @@ export function WalletProvider({ config, children }: { config: PublicConfig; chi
     if (!config.settings) return Promise.reject(new Error("Tranche is not deployed on this network yet."));
     const wallet = api.current;
     const settings = config.settings;
+    const scriptRef = config.scriptRef ?? undefined;
     contractRef.current ??= (async () => {
       const [{ TrancheContract }, { ProxyProvider }] = await Promise.all([import("tranche-off-chain"), import("./proxy-provider")]);
-      return new TrancheContract({ provider: new ProxyProvider(), network: config.network, wallet: wallet as never, settings });
+      return new TrancheContract({ provider: new ProxyProvider(), network: config.network, wallet: wallet as never, settings, scriptRef });
     })();
     contractRef.current.catch(() => (contractRef.current = null));
     return contractRef.current;
-  }, [config.network, config.settings]);
+  }, [config.network, config.settings, config.scriptRef]);
 
   const key = useCallback(() => {
     keyRef.current ??= contract().then((c) => c.walletKey());

@@ -29,7 +29,7 @@ const provider = new ProxyProvider();
 const wallet = new MeshWallet({ networkId: 0, fetcher: provider, submitter: provider, key: { type: "mnemonic", words } });
 await wallet.init();
 const address = await wallet.getChangeAddress();
-const tranche = new TrancheContract({ provider: provider as never, network: "preprod", wallet, settings: settingsRefFor(deployment, 0) });
+const tranche = new TrancheContract({ provider: provider as never, network: "preprod", wallet, settings: settingsRefFor(deployment, 0), scriptRef: deployment.trancheScriptRef });
 
 async function confirmed(hash: string) {
   for (let i = 0; i < 120; i++) {

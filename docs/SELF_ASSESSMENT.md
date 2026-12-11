@@ -8,11 +8,11 @@ How the project stands against the five published criteria, with the gaps we kno
 - One Aiken multivalidator for every campaign and pledge (`on-chain/validators/campaign.ak`, logic in `on-chain/lib/tranche/logic.ak`). It is parameterised by its Settings instance and the vesting hash, so a deployment cannot be pointed at fake ones.
 - Each transition rebuilds the next datum and value exactly, rather than checking a few fields ([spec/tranche.md](../spec/tranche.md), "State machine").
 - Pledges are separate orders folded in by a permissionless batch, so backers in the same block never collide ([DESIGN.md](DESIGN.md), "Why batching").
+- The script is published once as a reference script that nobody can spend, so a cancel is 469 bytes instead of 9,358, and a batch of 8 pledges is 2.6 KB instead of 11.5 KB ([TESTING_REPORT.md](TESTING_REPORT.md), "With the reference script").
 - One TypeScript library builds every transaction. The CLI, the devnet test and the web app all use it (`off-chain/src/tranche.ts`).
 - The web app keeps the provider key on the server and gives the browser an allowlisted chain proxy (`frontend/src/app/api/chain/route.ts`).
 
 **Gaps**
-- No reference script yet: each transaction carries the 8.9 KB validator.
 - No batching service runs on a timer; any visitor can batch from the project page.
 
 ## 2. Innovation

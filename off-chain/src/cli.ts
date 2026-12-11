@@ -145,6 +145,23 @@ async function settingsInit(applyDelay: number): Promise<void> {
   console.log(`  saved to ${deploymentFile()}; the Tranche script is bound to it.`);
 }
 
+async function publishScript(): Promise<void> {
+  requireEnv(); // loads CARDANO_NETWORK, which picks the deployment file
+  const deployment = loadDeployment();
+  if (deployment === null) throw new Error(`No Settings instance (${deploymentFile()} missing). Run settings-init first.`);
+  if (deployment.trancheScriptRef) {
+    const r = deployment.trancheScriptRef;
+    console.log(`Already published at ${r.txHash}#${r.outputIndex}.`);
+    return;
+  }
+  const { tranche, provider, wallet } = await connect();
+  const address = await wallet.getChangeAddress();
+  const { built, scriptRef } = await tranche.publishScript();
+  await submit(built, provider, address, `Tranche script published at ${tranche.scriptVaultAddress} (an address nobody can spend from).`);
+  saveDeployment({ ...deployment, trancheScriptRef: scriptRef });
+  console.log(`  saved to ${deploymentFile()}; transactions now read the script from it.`);
+}
+
 async function setPaused(paused: boolean): Promise<void> {
   const { settings, provider, wallet } = await connect();
   const address = await wallet.getChangeAddress();
@@ -248,6 +265,9 @@ async function main(): Promise<void> {
       await settingsInit(delay);
       break;
     }
+    case "publish-script":
+      await publishScript();
+      break;
     case "pause":
     case "unpause":
       await setPaused(command === "pause");
@@ -289,7 +309,7 @@ async function main(): Promise<void> {
       break;
     default:
       throw new Error(
-        `Unknown command "${command}". Use: status | settings-init | pause | unpause | launch | ` +
+        `Unknown command "${command}". Use: status | settings-init | publish-script | pause | unpause | launch | ` +
           "pledge | show | batch | finalize | cancel | approve | reject | refund | close | claim",
       );
   }

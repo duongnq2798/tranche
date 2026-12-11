@@ -11,6 +11,7 @@ import {
   output,
   type PartEntry,
   type PlutusScript,
+  type PlutusScriptInput,
   type RedeemerContext,
   referenceInput,
   resolveScriptHash,
@@ -86,6 +87,8 @@ export const MIN_FEE_OUTPUT = 1_000_000n;
 export const DEFAULT_BATCH_SIZE = 8;
 /** An output index no transaction has: the fee output when there is no fee. */
 const NO_OUTPUT = 0xffff;
+/** A native script no transaction can satisfy: valid only before slot 0. */
+const UNSPENDABLE = { type: "before", slot: "0" } as const;
 
 export type Campaign = { utxo: UTxO; datum: CampaignDatum };
 export type PledgeOrder = { utxo: UTxO; datum: PledgeDatum };
@@ -113,6 +116,13 @@ export type TrancheContractInput = {
   wallet: TxWallet;
   /** The Settings instance holding the protocol parameters. */
   settings: SettingsRef;
+  /**
+   * An output holding the Tranche script as a reference script (see
+   * `publishScript`). With it, transactions read the script instead of
+   * carrying it: about 8.9 KB smaller each, so cheaper, and a batch fits
+   * more pledges. Without it, the script is attached as before.
+   */
+  scriptRef?: { txHash: string; outputIndex: number };
 };
 
 type Value = Record<string, bigint>;
@@ -199,6 +209,8 @@ export class TrancheContract {
   /** Address of that vesting script on this network. */
   readonly vestingAddress: string;
   readonly networkId: number;
+  /** The script as transactions use it: read from `scriptRef` when given, attached otherwise. */
+  readonly scriptSource: PlutusScriptInput;
 
   private readonly provider: TrancheProvider;
   private readonly wallet: TxWallet;
@@ -217,6 +229,30 @@ export class TrancheContract {
     this.vestingHash = vestingHash;
     this.address = this.builder.scriptAddress(script);
     this.vestingAddress = vestingScriptAddress(this.networkId);
+    this.scriptSource = input.scriptRef
+      ? { reference: input.scriptRef, scriptHash: policyId, version: LANGUAGE_VERSION }
+      : script;
+  }
+
+  /**
+   * Where `publishScript` puts the reference script: the address of a native
+   * script that can never be satisfied (valid only before slot 0), so nobody,
+   * the publisher included, can ever spend the output and take the script away.
+   */
+  get scriptVaultAddress(): string {
+    return this.builder.scriptAddress(UNSPENDABLE);
+  }
+
+  /**
+   * Publish the Tranche script once as a reference script, in an output that
+   * can never be spent. Pass the output to later contracts as `scriptRef`.
+   * Costs the output's minimum ADA (about 39 ADA for this script), locked for good.
+   */
+  async publishScript(): Promise<{ built: BuiltTx; scriptRef: { txHash: string; outputIndex: number } }> {
+    const built = await this.build([output({ address: this.scriptVaultAddress, value: {}, scriptRef: this.script, label: "script" })]);
+    const out = built.outputs.find((o) => o.label === "script");
+    if (!out) throw new Error("publishScript: the script output is missing from the built transaction");
+    return { built, scriptRef: { txHash: out.txHash, outputIndex: out.outputIndex } };
   }
 
   nftUnit(campaignId: string): string {
@@ -332,7 +368,7 @@ export class TrancheContract {
   private spendCampaign(c: Campaign, data: Data | ((tx: RedeemerContext) => Data)): PartEntry {
     return spend.plutus({
       utxo: c.utxo,
-      script: this.script,
+      script: this.scriptSource,
       redeemer: { data },
       label: "campaign-in",
     });
@@ -348,7 +384,7 @@ export class TrancheContract {
   }
 
   private follow(assets: Record<string, bigint>): PartEntry {
-    return mint.plutus({ script: this.script, redeemer: { data: redeemers.follow() }, assets });
+    return mint.plutus({ script: this.scriptSource, redeemer: { data: redeemers.follow() }, assets });
   }
 
   private build(parts: PartEntry[]): Promise<BuiltTx> {
@@ -397,7 +433,7 @@ export class TrancheContract {
     const built = await this.build([
       spend.pubKey({ utxo: seed, label: "seed" }),
       mint.plutus({
-        script: this.script,
+        script: this.scriptSource,
         redeemer: { data: (tx) => redeemers.launch(seed, tx.output("campaign")) },
         assets: { [nftName(campaignId)]: 1n },
       }),
@@ -453,7 +489,7 @@ export class TrancheContract {
     return this.build([
       spend.plutus({
         utxo: order.utxo,
-        script: this.script,
+        script: this.scriptSource,
         redeemer: { data: redeemers.cancelPledge() },
         label: "pledge",
       }),
@@ -503,7 +539,7 @@ export class TrancheContract {
       ...orders.map((o) =>
         spend.plutus({
           utxo: o.utxo,
-          script: this.script,
+          script: this.scriptSource,
           redeemer: { data: redeemers.batchPledge() },
           label: `pledge:${refKey(utxoRef(o.utxo))}`,
         }),
