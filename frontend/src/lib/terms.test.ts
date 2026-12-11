@@ -63,4 +63,10 @@ describe("checkDraft", () => {
   it("refuses a closing day in the past", () => {
     expect(checkDraft({ ...good, closes: "2026-12-01" }, now).errors.closes).toBeTruthy();
   });
+
+  it("refuses dates so far off that an absent reviewer would hold the money for years", () => {
+    expect(checkDraft({ ...good, closes: "2027-12-01" }, now).errors.closes).toMatch(/at most 180 days/);
+    const far = { ...good, milestones: [good.milestones[0]!, { ...good.milestones[1]!, date: "2028-06-01" }] };
+    expect(checkDraft(far, now).errors["m1.date"]).toMatch(/within a year/);
+  });
 });

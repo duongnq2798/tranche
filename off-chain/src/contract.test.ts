@@ -135,6 +135,7 @@ describe("launch terms", () => {
     ["a milestone before the deadline", { milestones: [{ bps: 10_000, deadline: 1_000_000 }] }],
     ["no milestones", { milestones: [] }],
     ["a zero goal", { goal: 0n }],
+    ["a review date over a year after the previous one", { milestones: [{ bps: 10_000, deadline: 1_000_000 + 367 * 86_400_000 }] }],
     [
       "a milestone worth under 10 ADA of the goal",
       {

@@ -31,6 +31,16 @@ type Out = { address: string; amount: { unit: string; quantity: string }[]; datu
 type TxRef = { txHash: string; time: number };
 
 const outputsCache = new Map<string, Out[]>();
+/** Most entries any one cache keeps; the oldest go first. */
+const CACHE_LIMIT = 5_000;
+/** Campaign histories read at once when building a reviewer's record. */
+const HISTORY_CONCURRENCY = 8;
+
+function remember<K, V>(cache: Map<K, V>, key: K, value: V): void {
+  cache.delete(key);
+  cache.set(key, value);
+  while (cache.size > CACHE_LIMIT) cache.delete(cache.keys().next().value as K);
+}
 const txListCache = new Map<string, { at: number; txs: TxRef[] }>();
 let policyCache: { at: number; units: string[] } | undefined;
 const TTL = 60_000;
@@ -78,8 +88,13 @@ async function assetTxs(unit: string): Promise<TxRef[]> {
   if (!setup.ok) return [];
   let txs: TxRef[];
   if (setup.kind === "blockfrost") {
-    const rows = (await setup.provider.get(`assets/${unit}/transactions?order=asc`)) as { tx_hash: string; block_time: number }[];
-    txs = rows.map((r) => ({ txHash: r.tx_hash, time: r.block_time * 1000 }));
+    // Every page, not only the first 100: a busy campaign moves many times.
+    txs = [];
+    for (let page = 1; page <= 20; page++) {
+      const rows = (await setup.provider.get(`assets/${unit}/transactions?order=asc&page=${page}`)) as { tx_hash: string; block_time: number }[];
+      txs.push(...rows.map((r) => ({ txHash: r.tx_hash, time: r.block_time * 1000 })));
+      if (rows.length < 100) break;
+    }
   } else {
     const rows = (await koios(
       `asset_txs?_asset_policy=${unit.slice(0, 56)}&_asset_name=${unit.slice(56)}&_history=true`,
@@ -89,7 +104,7 @@ async function assetTxs(unit: string): Promise<TxRef[]> {
       .sort((a, b) => a.time - b.time || a.h - b.h)
       .map(({ txHash, time }) => ({ txHash, time }));
   }
-  txListCache.set(unit, { at: Date.now(), txs });
+  remember(txListCache, unit, { at: Date.now(), txs });
   return txs;
 }
 
@@ -122,7 +137,7 @@ async function txOutputs(txHash: string): Promise<Out[]> {
       datum: o.inline_datum?.bytes ?? null,
     }));
   }
-  outputsCache.set(txHash, outs);
+  remember(outputsCache, txHash, outs);
   return outs;
 }
 
@@ -178,7 +193,12 @@ export async function reviewerRecord(reviewer: ReviewerView): Promise<ReviewerRe
   try {
     const units = (await policyUnits(dep.policyId)).filter((u) => u.slice(56).startsWith(nftName("")));
     const record: ReviewerRecord = { projects: 0, selfReviewed: 0, approved: 0, rejected: 0, late: 0 };
-    const histories = await Promise.all(units.map((u) => campaignStates(u)));
+    // A few at a time: anyone can mint junk campaigns, and a cold cache must
+    // not turn one page view into thousands of parallel provider calls.
+    const histories: Awaited<ReturnType<typeof campaignStates>>[] = [];
+    for (let i = 0; i < units.length; i += HISTORY_CONCURRENCY) {
+      histories.push(...(await Promise.all(units.slice(i, i + HISTORY_CONCURRENCY).map((u) => campaignStates(u)))));
+    }
     for (const states of histories) {
       const first = states.find((s) => s.datum)?.datum;
       if (!first || reviewerKeyOf(first) !== key) continue;
@@ -226,7 +246,7 @@ async function txInputs(txHash: string): Promise<In[]> {
     }[];
     ins = (rows[0]?.inputs ?? []).map((i) => ({ txHash: i.tx_hash, outputIndex: i.tx_index, address: i.payment_addr.bech32 }));
   }
-  inputsCache.set(txHash, ins);
+  remember(inputsCache, txHash, ins);
   return ins;
 }
 

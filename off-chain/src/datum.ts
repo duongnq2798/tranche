@@ -413,6 +413,14 @@ export function refundFor(d: CampaignDatum, burned: bigint): bigint {
 }
 
 /** Check launch terms the way the validator will, so a bad launch fails early. */
+/**
+ * Longest gap this library accepts between the fundraising deadline and the
+ * first review date, and between two review dates. The contract sets no upper
+ * bound, so a far-off date with a reviewer who never acts would hold backers'
+ * money until that date; the tools refuse to launch such terms.
+ */
+export const MAX_MILESTONE_GAP_MS = 366 * 86_400_000;
+
 export function assertLaunchTerms(
   t: { goal: bigint; deadline: number; milestones: Milestone[]; streamMs: number },
   maxMilestones: number,
@@ -434,6 +442,9 @@ export function assertLaunchTerms(
     }
     if (!(m.deadline > after)) {
       throw new Error("milestone deadlines must increase, starting after the fundraising deadline");
+    }
+    if (m.deadline - after > MAX_MILESTONE_GAP_MS) {
+      throw new Error("each milestone's review date must be within a year of the one before it");
     }
     after = m.deadline;
     sum += m.bps;

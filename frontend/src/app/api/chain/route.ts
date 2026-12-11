@@ -2,7 +2,7 @@
 // arguments; the server checks both against an allowlist and calls the
 // provider with the key it alone holds. Works the same over Blockfrost or Koios.
 import { allowedCall } from "@/server/chain-allowlist";
-import { chain } from "@/server/provider";
+import { chain, redactSecrets } from "@/server/provider";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,6 +22,8 @@ function json(body: unknown, status = 200) {
 export async function POST(req: Request) {
   const setup = chain();
   if (!setup.ok) return json({ error: setup.reason }, 503);
+  // Refuse an oversized body before reading it, when its size is declared.
+  if (Number(req.headers.get("content-length") ?? 0) > MAX_BODY) return json({ error: "Request too large" }, 413);
   const text = await req.text();
   if (text.length > MAX_BODY) return json({ error: "Request too large" }, 413);
   let method: string;
@@ -53,6 +55,7 @@ export async function POST(req: Request) {
     return json({ result });
   } catch (e) {
     const message = e instanceof Error ? e.message : typeof e === "string" ? e : JSON.stringify(e);
-    return json({ error: message.slice(0, 2000) }, 502);
+    // The message stays (a refused transaction says why), but never a secret.
+    return json({ error: redactSecrets(message).slice(0, 2000) }, 502);
   }
 }

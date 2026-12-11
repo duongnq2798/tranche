@@ -4,6 +4,10 @@
 import { parseAda } from "./view";
 
 export const MIN_TRANCHE = 10_000_000n;
+/** Same limit as MAX_MILESTONE_GAP_MS in the library: a review date within a year of the one before. */
+export const MAX_MILESTONE_GAP_MS = 366 * 86_400_000;
+/** Longest the form lets collection stay open. */
+export const MAX_COLLECT_DAYS = 180;
 const DAY = 86_400_000;
 
 export type DraftMilestone = { name: string; percent: string; date: string };
@@ -57,6 +61,7 @@ export function checkDraft(d: Draft, now: number, maxMilestones = 10): { errors:
   const deadline = endOfDay(d.closes);
   if (Number.isNaN(deadline)) e.closes = "Pick the day collection closes.";
   else if (deadline <= now + DAY / 2) e.closes = "Collection must stay open for at least a day.";
+  else if (deadline > now + MAX_COLLECT_DAYS * DAY) e.closes = `Collection can stay open for at most ${MAX_COLLECT_DAYS} days.`;
   const days = Number(d.streamDays);
   if (!Number.isInteger(days) || days < 1 || days > 365) e.streamDays = "Choose between 1 and 365 days.";
   if (d.reviewerKind === "committee") {
@@ -87,6 +92,7 @@ export function checkDraft(d: Draft, now: number, maxMilestones = 10): { errors:
     const t = endOfDay(m.date);
     if (Number.isNaN(t)) e[`m${i}.date`] = "Pick a review date.";
     else if (t <= after) e[`m${i}.date`] = i === 0 ? "Must be after collection closes." : "Must be after the previous milestone.";
+    else if (t - after > MAX_MILESTONE_GAP_MS) e[`m${i}.date`] = i === 0 ? "Must be within a year of collection closing." : "Must be within a year of the previous milestone.";
     else after = t;
     sum += Number.isFinite(bps) ? bps : 0;
     ms.push({ bps, deadline: t, name: m.name.trim() });

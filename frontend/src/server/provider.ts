@@ -24,6 +24,19 @@ export type ChainSetup =
   | { ok: true; network: Network; kind: ProviderKind; provider: BlockfrostProvider | KoiosProvider; koios?: { url: string; token: string } }
   | { ok: false; network: Network; reason: string };
 
+/**
+ * Remove every provider secret from a message before it leaves the server.
+ * Provider errors can quote the request URL, and a Demeter key is part of it.
+ */
+export function redactSecrets(message: string): string {
+  let out = message;
+  for (const name of ["DEMETER_API_KEY", "BLOCKFROST_PROJECT_ID", "BLOCKFROST_URL", "KOIOS_TOKEN", "KOIOS_URL", "KEEPER_MNEMONIC", "CRON_SECRET"]) {
+    const v = env(name);
+    if (v.length >= 8) out = out.split(v).join("[hidden]");
+  }
+  return out;
+}
+
 function env(name: string): string {
   return (process.env[name] ?? "").trim();
 }
