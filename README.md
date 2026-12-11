@@ -90,9 +90,9 @@ just frontend                                  # http://localhost:3000
 
 Any one of these works as the chain provider for preprod:
 
-- a [Blockfrost](https://blockfrost.io) project id (`BLOCKFROST_PROJECT_ID`);
-- a [Demeter](https://demeter.run) Blockfrost port key (`DEMETER_API_KEY`);
-- a [Koios](https://koios.rest) token (`KOIOS_TOKEN`). Leave the token empty and set `KOIOS_URL=https://preprod.koios.rest/api/v1` to use Koios's free public tier.
+- a [Demeter](https://demeter.run) Blockfrost port key (`DEMETER_API_KEY`). The live site uses this;
+- a [Koios](https://koios.rest) token (`KOIOS_TOKEN`). Or leave the token empty and set `KOIOS_URL=https://preprod.koios.rest/api/v1` to use Koios's free public tier, with no key at all;
+- a [Blockfrost](https://blockfrost.io) project id (`BLOCKFROST_PROJECT_ID`). Blockfrost is closing: its preprod stops on 30 December 2026 and its mainnet on 31 January 2027, so prefer one of the two above.
 
 The key stays on the server. The browser reaches the chain only through the app's `/api/chain` route, which accepts a short list of read, evaluate and submit calls.
 
@@ -150,6 +150,7 @@ The project was scaffolded with [cardano-init](https://github.com/input-output-h
 - [Design](docs/DESIGN.md): why the system is shaped this way, and its trade-offs.
 - [Security review](docs/SECURITY_REVIEW.md): what was found, how it was fixed, and what remains.
 - [Testing report](docs/TESTING_REPORT.md): every test layer, and every preprod transaction with its size and cost.
+- [Notes on the dev stack](docs/DEVX_NOTES.md): what worked and what got in the way building on cardano-init, ContractsLibrary, Aiken, MeshJS and Yaci, with suggested fixes.
 - [Self-assessment](docs/SELF_ASSESSMENT.md): where the project stands, including its gaps.
 - [Business model](docs/BUSINESS.md) and the [pitch deck (PDF)](pitch/Tranche-pitch.pdf).
 

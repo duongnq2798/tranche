@@ -60,6 +60,7 @@ How the project stands against the five published criteria, with the gaps we kno
   - **Settings** for protocol parameters, with the propose, delay and apply flow;
   - **linear vesting** for every payout;
   - **smart wallet** as an M-of-N reviewer, accepted only on its signature-checking path.
+- What got in the way while using these tools, and what we would suggest to their maintainers, is written down in [DEVX_NOTES.md](DEVX_NOTES.md).
 
 **Gaps**
 - Committee members sign with the CLI, passing a file; the web app does not yet pass a half-signed transaction between them.
