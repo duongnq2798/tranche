@@ -15,7 +15,7 @@ Three layers of tests, plus runs on preprod. Everything below can be re-run: the
 | Preprod, with the reference script | The same run, reading the script instead of carrying it | 11 transactions confirmed; Tranche transactions 4–20 times smaller |
 | Preprod, over Koios with no key | Pledge, cancel, pledge, batch | 4 transactions confirmed |
 | Preprod, reviewed by a committee | A 2-of-3 committee set up, a project launched under it, backed, finalized, milestone 1 approved by two members | 8 transactions confirmed; the committee's wallet unchanged |
-| Preprod, the keeper's cron route | A pledge left waiting; `/api/keeper` called as Vercel Cron calls it | the pledge batched by the keeper; calls without the secret refused |
+| Preprod, the keeper | A pledge left waiting, locally and on the live site | batched by the keeper (62 s on the live site); calls without the secret refused |
 | Preprod, committee CLI | A vote built by one wallet, signed by two members in turn from a file | same transaction hash at every hand-off; held, not submitted |
 
 `just test` with `CARDANO_INIT_REQUIRE_DEVNET=1`, run on a fresh clone of the GitHub repository, ran every layer except the preprod runs in one go: on-chain check, off-chain tests, frontend type-check and tests, then the devnet integration test. It ended with "All tests passed". Machine: a Linux VPS (Ubuntu), Aiken 1.1.24, Node 22, Yaci DevKit 0.12.
@@ -132,6 +132,8 @@ The web app's `/api/keeper` route ran against preprod from a local production bu
 1. A backer pledged 5 ADA to the public test project and left it waiting: [`8153be7b2247…`](https://preprod.cardanoscan.io/transaction/8153be7b2247d86efdfbdfaa646d9a0161fdd4dde86739f716ab94bd75288cb4).
 2. A call with no `Authorization` header, and one with a wrong token, were refused with 401.
 3. A call with the cron secret planned one task, "batch 1 pledge", and sent it: [`22abc58286d2…`](https://preprod.cardanoscan.io/transaction/22abc58286d2a0cebd091dfa508376b9fd6979cf93eb745be3044cf897c97a95), 1,248 bytes, 0.41 ADA fee, paid by the keeper.
+
+**On the live site.** With `KEEPER_MNEMONIC` and `CRON_SECRET` set on the production deployment, a 5 ADA pledge ([`a73b9524b525…`](https://preprod.cardanoscan.io/transaction/a73b9524b525f76bfaf34e32cbf97e69a976c8a8dc97ea9a409e72d394ee1421)) was added to the pot by Vercel Cron 62 seconds after it confirmed, in [`8da59b6087ee…`](https://preprod.cardanoscan.io/transaction/8da59b6087ee06215566faa98251ed4b05cbdc1a34c77899898ffba5f39a4428), paid by the keeper's wallet (1,246 bytes, 0.41 ADA).
 
 Before the pledge, `just -f off-chain/Justfile keeper --once` on the same deployment found nothing due and sent nothing.
 
