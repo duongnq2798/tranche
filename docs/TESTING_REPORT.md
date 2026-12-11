@@ -7,9 +7,9 @@ Three layers of tests, plus runs on preprod. Everything below can be re-run: the
 | Layer | What | Result |
 |---|---|---|
 | Validator (Aiken) | 92 tests: one per rule, most building a transaction that breaks exactly that rule | 92 passed |
-| Off-chain library | 39 unit tests (CBOR round trips, money math, metadata, Settings, committees, the keeper's plan) | 39 passed |
+| Off-chain library | 48 unit tests (CBOR round trips, money math, metadata, Settings, committees, checking a committee vote on real preprod transactions, which orders a batch can take, the keeper's plan) | 48 passed |
 | End to end on a devnet | 1 test: three full campaigns on a Yaci devnet with seven wallets, one reviewed by a 2-of-3 committee; the keeper finalizes all three | passed in 402 s |
-| Web app | 19 tests: the money math, the launch-form rules (committees included), display helpers, the chain proxy allowlist | 19 passed |
+| Web app | 23 tests: the money math, the launch-form rules (committees and date limits included), whose note a decision is, display helpers, the chain proxy allowlist | 23 passed |
 | Preprod lifecycle | Two campaigns, four wallets, every action, real ledger | 20 transactions confirmed; balances as expected |
 | Preprod, through the web app's chain proxy | Pledge, cancel, 8 pledges, one batch of 8 | 11 transactions confirmed; found and fixed one proxy bug |
 | Preprod, with the reference script | The same run, reading the script instead of carrying it | 11 transactions confirmed; Tranche transactions 4–20 times smaller |

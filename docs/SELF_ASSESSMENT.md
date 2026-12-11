@@ -42,7 +42,7 @@ How the project stands against the five published criteria, with the gaps we kno
 ## 4. Security
 
 **Done**
-- The internal review found seven problems; all were fixed before preprod, each with a guarding test ([SECURITY_REVIEW.md](SECURITY_REVIEW.md)).
+- The first internal review found seven problems in the validator; all were fixed before preprod, each with a guarding test. A second review, after committees and the keeper, found no serious problem in the validator and eight in the library, CLI and web app (two high: blind committee signing and an unverified committee display); all eight were fixed ([SECURITY_REVIEW.md](SECURITY_REVIEW.md)).
 - 92 Aiken tests. Most break exactly one rule and expect the validator to fail.
 - Settings can never lock or reprice money already raised: fee terms are copied at launch, and only Launch and Batch read Settings.
 - The fee is capped at 5% by the validator itself.

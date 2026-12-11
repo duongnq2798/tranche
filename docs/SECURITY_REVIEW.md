@@ -12,8 +12,8 @@ This document records:
 | In scope | Files |
 |---|---|
 | Validator | `on-chain/validators/campaign.ak`, `on-chain/lib/tranche/logic.ak`, `on-chain/lib/tranche/types.ak` |
-| Transaction builders | `off-chain/src/tranche.ts`, `off-chain/src/settings.ts`, `off-chain/src/metadata.ts` |
-| Web app server | `frontend/src/app/api/chain/route.ts` (chain proxy), `frontend/src/server/*` |
+| Transaction builders | `off-chain/src/tranche.ts`, `off-chain/src/settings.ts`, `off-chain/src/metadata.ts`, `off-chain/src/committee.ts`, `off-chain/src/keeper.ts`, `off-chain/src/cli.ts` |
+| Web app server | `frontend/src/app/api/chain/route.ts` (chain proxy), `frontend/src/app/api/keeper/route.ts`, `frontend/src/server/*` |
 
 Out of scope: the contracts-library validators themselves (Settings, linear vesting, smart wallet), which Tranche uses as published.
 
@@ -37,6 +37,29 @@ The review confirmed seven problems in the first version of the validator. All w
 | 5 | Medium | **A tiny milestone could never be released.** If a milestone's share minus the fee fell under min-UTxO, its vesting output could not exist, so Approve could never succeed. | Every milestone must release at least 10 ADA of the goal. | `launch_fails_with_a_milestone_below_the_minimum_tranche` |
 | 6 | Medium | **Shares could be sent where they can never be spent.** Batch did not stop a backer output from carrying a datum or a reference script; at a script address, that could make the shares unspendable. | Backer outputs must have no datum and no reference script. | `batch_fails_when_backer_output_carries_a_datum`, `batch_fails_when_backer_outs_include_the_campaign_output` |
 | 7 | Low | **One junk order could stall batching.** An order stuffed with many tokens makes a batch too large to build, which blocks the honest orders behind it. | The reference batcher only takes ADA-only orders; anyone can still batch the others separately. The CLI also warns when a creator names themselves reviewer. | Off-chain builder; spec "Batch size" |
+
+## Second review (11 December 2026)
+
+After committees and the keeper were added, the code was reviewed again by two reviewers who had not written it: one read the validator and the contracts-library code it calls, the other the library, CLI and web app. Each finding below was checked against the code before it was fixed.
+
+**The validator.** No critical, high or medium problem was found. The review traced mint authority, value conservation, double satisfaction, batch routing, the committee check, time bounds and refund rounding, each to the line that enforces it. It raised two low items:
+- **No upper bound on review dates.** The contract accepts a first review date years away. With a reviewer who never acts, backers' money would wait until that date. The validator is unchanged (its address is deployed); the library and the launch form now refuse a review date more than a year after the one before it, and the form keeps collection to at most 180 days. A campaign built by other tools could still set far-off dates, and its page shows the dates.
+- **The fee output's datum is not checked.** This can only affect the protocol's own fee address, never backers or creators. Tranche's fee address is a key address, where a datum does nothing.
+
+**The library, CLI and web app.**
+
+| # | Severity | Problem | Fix (commits `dc5664f`, `9744747`) | Guarded by |
+|---|---|---|---|---|
+| 1 | High | **A committee member signed a vote without seeing it.** `committee-sign` showed the decision written in the vote file and signed the transaction inside it. Whoever wrote the file could have put a different transaction there, for example one spending the member's own coins. | `reviewVoteTx` reads the transaction itself. It refuses unless the transaction only spends one Tranche campaign and this committee's wallet, returns the wallet unchanged, moves the campaign by one approval or rejection, and costs the signer no more than the fee (plus a minimum-ADA top-up for the member who pays). It refuses certificates, withdrawals, governance actions and foreign mints. It prints the decision it found, not the one the file claims. | `committee.test.ts`, on real preprod transactions: the 2-of-3 approval, a keeper batch, a plain payment |
+| 2 | High | **A page could show a fake committee.** The members and threshold were read from any committee-shaped datum in the wallet's mint transaction. | The page rebuilds the frozen Settings and wallet scripts from that transaction's own inputs and shows the members only if the result is exactly the reviewer's wallet. Otherwise it says the members could not be confirmed. It warns when the creator sits on the committee. | Checked on the preprod committee project |
+| 3 | Medium | **One order could block every batch of a campaign.** An order carrying no more ADA than its pledge makes its backer output fall below the ledger minimum, so the batch cannot be built. | `isBatchable` leaves such orders out, in the batch builder and in the keeper's plan; `pledge` refuses a deposit under 1.5 ADA. | `keeper.test.ts` |
+| 4 | Medium | **Anyone could write "the reviewer's last note".** It was read from whatever transaction last moved the campaign, and anyone can finalize, end a late review or refund. | A note is shown only when the last move was the reviewer's own approval or early rejection. | `decision.test.ts` |
+| 5 | Medium | **A reviewer's record could be made expensive to read.** Every campaign history was read at once, caches had no bound, and Blockfrost was read only to its first page. | At most eight histories at a time, bounded caches, every page read. | Code review |
+| 6 | Low | **The pending total could be inflated** by orders whose datum claims more than they hold. | Only orders a batch can take are counted. | `isBatchable` tests |
+| 7 | Low | **Junk campaigns could spend the keeper's fees.** | The keeper stops below a 10 ADA balance. | Code review |
+| 8 | Low | **Proxy hygiene.** The body was read before its size was checked, and provider errors were returned as they came. | A declared oversized body is refused before reading; every provider secret is removed from errors the proxy or keeper returns. | Code review |
+
+The same review confirmed no provider key or mnemonic reaches the browser, no HTML or link injection from chain text, and that an honest committee vote cannot move the committee's funds.
 
 ## Invariants and their tests
 
@@ -68,6 +91,7 @@ These are part of the design and stated in the spec:
 - **A creator can name themselves reviewer.** That campaign only protects against a missed goal. The CLI warns, and the app says so on the project page.
 - **Released money is the creator's.** There is no claw-back of a tranche once approved.
 - **Refunds are serialized,** one per block per campaign.
+- **The chain proxy has no rate limit.** Anyone can use `/api/chain` within its list of allowed calls, which spends the site's provider quota. A per-visitor limit needs a shared store and comes before mainnet; the provider's own limits apply meanwhile.
 - **A stranded reserve.** If a share holder never refunds, a failed campaign cannot be closed, and its 5 ADA reserve stays.
 - **The protocol admin** can pause new launches and batches, and set the fee for new campaigns, up to 5%, after a 1-hour delay. The admin cannot touch money already in a campaign.
 
