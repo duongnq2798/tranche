@@ -118,7 +118,7 @@ td.r, th.r { text-align: right; }
   <div class="grid2" style="margin-top:72px;align-items:start">
     <ul class="points">
       <li>The creator receives <b>the whole sum</b> when the campaign ends.</li>
-      <li>If the work stalls in month two, <b>backers have no way back.</b></li>
+      <li>If the work stalls, <b>backers have no way back.</b> Over 75% of Kickstarter projects deliver late; about 9% never deliver.</li>
       <li>Escrow today means a person or a multisig <b>holding all of it</b>, and acting on time.</li>
       <li>Grant programmes already pay by milestone, <b>by hand,</b> with spreadsheets and trust.</li>
     </ul>
@@ -128,7 +128,7 @@ td.r, th.r { text-align: right; }
       <p style="color:var(--on-dark-3);margin-top:22px;font-size:22px">Holding shared money under rules is a measured gap on Cardano.</p>
     </div>
   </div>
-  <div class="foot"><span>Tranche</span><span>2</span></div>
+  <div class="foot"><span>Sources: Mollick 2014 (J. Business Venturing), Mollick 2015 (Wharton); links in docs/BUSINESS.md</span><span>2</span></div>
 </section>
 
 <!-- 3 · How it works -->
@@ -196,8 +196,8 @@ td.r, th.r { text-align: right; }
     <div><div class="num">20</div><p class="muted" style="font-size:26px;margin-top:14px">transactions: launch, pledge, cancel, batch, finalize, approve, claim, reject, refund</p></div>
     <div><div class="num">110<small> ADA</small></div><p class="muted" style="font-size:26px;margin-top:14px">paid to a creator in two approved parts, each streamed</p></div>
     <div><div class="num">18 · 42<small> ADA</small></div><p class="muted" style="font-size:26px;margin-top:14px">returned to two backers after a rejection, exactly 30:70 like their pledges</p></div>
-    <div><div class="num">8</div><p class="muted" style="font-size:26px;margin-top:14px">pledges folded into one transaction, using 17.7% of the memory limit</p></div>
-    <div><div class="num">~0.6<small> ADA</small></div><p class="muted" style="font-size:26px;margin-top:14px">network fee per Tranche action; 0.17 ADA to place a pledge</p></div>
+    <div><div class="num">2 of 3</div><p class="muted" style="font-size:26px;margin-top:14px">committee members signed to approve a payout; one signature alone is refused</p></div>
+    <div><div class="num">62<small> s</small></div><p class="muted" style="font-size:26px;margin-top:14px">from a pledge on the live site to the keeper adding it to the pot, unattended</p></div>
     <div><div class="num">0</div><p class="muted" style="font-size:26px;margin-top:14px">servers or databases holding money or data. Project text lives in transaction metadata.</p></div>
   </div>
   <div class="foot"><span>Every hash: docs/TESTING_REPORT.md</span><span>6</span></div>
@@ -225,7 +225,7 @@ td.r, th.r { text-align: right; }
   </div>
   <div style="margin-top:44px">
     <div class="step">NEXT REVENUE</div>
-    <span class="pill">Reviewer marketplace: a share of reviewers' fees</span><span class="pill">Hosted batching and notifications</span><span class="pill">White-label payouts for grant programmes and DAOs</span>
+    <span class="pill">Reviewer marketplace: a share of reviewers' fees</span><span class="pill">Notifications for backers and reviewers</span><span class="pill">White-label payouts for grant programmes and DAOs</span>
   </div>
   <div class="foot"><span>Tranche</span><span>7</span></div>
 </section>
@@ -248,13 +248,13 @@ td.r, th.r { text-align: right; }
   <div class="kicker">Roadmap</div>
   <h2>From a working preprod protocol to real money, safely.</h2>
   <div class="road">
-    <div class="done"><div class="dot"></div><h3>Dec 2026 · done</h3><p>Contract, library and web app. Live on preprod. Full lifecycle run on chain.</p></div>
-    <div><div class="dot"></div><h3>Q1 2027</h3><p>External audit. Reference script and a batching service. Five pilot projects with real reviewers.</p></div>
+    <div class="done"><div class="dot"></div><h3>Dec 2026 · done</h3><p>Contract, library and web app live on preprod. Review committees, a reference script, a keeper that adds pledges on its own.</p></div>
+    <div><div class="dot"></div><h3>Q1 2027</h3><p>External audit. Committee signing in the browser. Five pilot projects with real reviewers.</p></div>
     <div><div class="dot"></div><h3>Q2 2027</h3><p>Mainnet with a cap per project. First grant-programme partner.</p></div>
     <div><div class="dot"></div><h3>H2 2027</h3><p>Reviewer marketplace with public track records. White-label payouts.</p></div>
   </div>
   <div class="grid3 risks" style="margin-top:52px">
-    <div class="card"><div class="step">RISK · REVIEWER QUALITY</div><p>A bad reviewer can approve bad work. Every decision is public on-chain, committees spread the trust, and self-review is flagged.</p></div>
+    <div class="card"><div class="step">RISK · REVIEWER QUALITY</div><p>A bad reviewer can approve bad work. Every decision and each reviewer's record is public, a committee needs several signatures, and self-review is flagged.</p></div>
     <div class="card"><div class="step">RISK · CONTRACT BUGS</div><p>92 tests and an internal review so far. An external audit and a cap per project come before any real money.</p></div>
     <div class="card"><div class="step">RISK · REGULATION</div><p>Pledges are donations with a refund right, not investments: no profit share. Legal advice per market before mainnet.</p></div>
   </div>
@@ -280,6 +280,18 @@ td.r, th.r { text-align: right; }
     </div>
   </div>
   <div class="foot"><span>tranche-bay.vercel.app</span><span>github.com/duongnq2798/tranche</span></div>
+</section>
+
+<!-- 11 · Questions we expect -->
+<section class="slide">
+  <div class="kicker">Questions we expect</div>
+  <h2>The hard ones, answered plainly.</h2>
+  <div class="grid3" style="margin-top:64px;align-items:start">
+    <div class="card"><div class="step">WHAT IF THE REVIEWER COLLUDES WITH THE CREATOR?</div><p>They can release one milestone at a time, never the whole pot: each approval pays only that part, and backers refund the rest the moment a later one fails. The reviewer is named before anyone pledges, its record is on every project page, and a committee needs M of N independent signatures.</p></div>
+    <div class="card"><div class="step">WHAT IF TRANCHE DISAPPEARS?</div><p>Nothing is lost. The money sits in the contract, not with us. Refunds, approvals and claims need no Tranche server, and the open-source library and CLI do every action. A missed review lets anyone end the payouts so backers refund.</p></div>
+    <div class="card"><div class="step">WHY NOT A MULTISIG, OR A GRANT TREASURY?</div><p>Both hold all of the money and pay by hand. Tranche releases only the approved share, streams it, and gives backers a refund right that needs no one's permission. A grant programme can run its own instance as its payout rail.</p></div>
+  </div>
+  <div class="foot"><span>Tranche</span><span>11</span></div>
 </section>
 
 </body>

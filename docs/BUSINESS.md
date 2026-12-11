@@ -15,9 +15,13 @@
 
 ## The problem, in numbers
 
-- On a typical crowdfunding platform the creator receives the whole sum when the campaign ends. If the project stalls, backers have no recourse.
+- **Backers carry the delivery risk alone.** On a typical crowdfunding platform the creator receives the whole sum when the campaign ends. If the project stalls, backers have no recourse.
+  - In a study of about 48,500 Kickstarter projects, "over 75% deliver products later than expected" ([Mollick 2014, *Journal of Business Venturing* 29:1–16](https://leeds-faculty.colorado.edu/bhagat/Dynamics-of-Crowdfunding.pdf)).
+  - A Kickstarter-commissioned survey of 47,188 backers of 30,323 projects found that about 9% of funded projects never delivered their rewards, within a likely range of 5% to 14% ([Mollick 2015, "Delivery Rates on Kickstarter"](https://repository.upenn.edu/mgmt_papers/210); [CNBC report](https://www.cnbc.com/2015/12/10/9-percent-kickstarter-projects-fail-to-deliver.html)).
+  - The money at stake is large: Kickstarter alone reports about $8 billion pledged since 2009 ([Kickstarter stats](https://www.kickstarter.com/help/stats)).
 - Cardano's own DeFi audit, quoted at the hackathon kickoff (AlphaGrowth), scores "Multisig & treasury" at 43.8 of 100. That category sits among the weakest on the chain: tooling for holding shared money under rules is thin.
-- Milestone payment is already how serious funders work. Grant programmes pay in stages after a review. What is missing is a way to do it **without an intermediary holding the money**, with refunds that need nobody's permission.
+- **Milestone payment is already how serious funders work, including on Cardano.** Project Catalyst has paid funded projects by milestone since Fund 10: a project submits a "Proof of Achievement" and reviewers check it before the next payment ([Catalyst docs](https://docs.projectcatalyst.io/previous-funds/fund10-docs/project-onboarding/funded-proposers-fp/statement-of-milestones/how-to-use-the-milestone-module-in-f10/what-is-proof-of-achievement-poa)). Its 2025 report counts about 208 million ADA distributed to 2,091 funded projects ([Catalyst Horizons 2025](https://projectcatalyst.io/reports/horizons2025.pdf), data to January 2025).
+- What is missing is a way to do it **without an intermediary holding the money**: today the funder's treasury keeps the funds and pays by hand. Tranche keeps the same review step, but the contract holds the money and backers' refunds need nobody's permission.
 
 ## How Tranche earns
 
@@ -38,7 +42,7 @@ These are illustrations of the mechanism, not forecasts.
 **Later revenue, in order:**
 
 1. **Reviewer marketplace.** Reviewers set their own fee per milestone, written into the campaign terms; Tranche takes a small share. Good reviewers build a public record on-chain (every decision and note is in a transaction), which is the trust signal backers look for.
-2. **Hosted batching and notifications.** A service that folds pledges in automatically and tells backers and reviewers when something needs them. The contract stays permissionless; the service is convenience.
+2. **Notifications.** Telling backers and reviewers when something needs them: a review date coming up, a pledge added, refunds open. The keeper that adds pledges automatically already runs on the hosted app; the contract stays permissionless, so the service is convenience.
 3. **White-label for grant programmes.** A DAO or foundation runs its own Settings instance (its own fee address and limits) and uses Tranche to pay grantees by milestone, with refunds to the treasury built in.
 
 ## Why a backer, creator or funder would choose it
@@ -64,8 +68,8 @@ These are illustrations of the mechanism, not forecasts.
 
 | When | What |
 |---|---|
-| Hackathon (Dec 2026) | Contract, library, web app live on preprod; full lifecycle run on preprod |
-| Q1 2027 | External audit; 5 pilot campaigns on preprod with real reviewers; batching service |
+| Hackathon (Dec 2026) | Contract, library, web app live on preprod; full lifecycle run on preprod; review committees; the keeper running on a schedule |
+| Q1 2027 | External audit; 5 pilot campaigns on preprod with real reviewers; committee signing in the browser |
 | Q2 2027 | Mainnet launch with a low per-campaign cap; first grant-programme partner |
 | H2 2027 | Reviewer marketplace; white-label Settings for programmes |
 
