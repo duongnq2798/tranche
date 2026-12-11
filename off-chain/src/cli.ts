@@ -1,4 +1,9 @@
-import type { BuiltTx } from "@meshsdk/core";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+
+import { type BuiltTx, TxBuilder } from "@meshsdk/core";
+
+import { Committee, COMMITTEE_TOKEN_NAME, type CommitteeDeployment, launchCommittee } from "./committee.js";
 
 import { getTrancheValidator, hasBundledBlueprint } from "./contract.js";
 import type { CampaignDatum, Milestone } from "./datum.js";
@@ -17,6 +22,7 @@ import {
   waitUntil,
 } from "./node.js";
 import { launchSettings } from "./settings.js";
+import { paymentKeyHash } from "./tranche.js";
 
 // Runnable entry point for `just dev` / `npm start` and the protocol commands.
 // It submits real transactions when the blueprint is bundled and the required
@@ -25,10 +31,15 @@ import { launchSettings } from "./settings.js";
 //   npm start                                   status: blueprint, env, settings, campaigns
 //   npx tsx src/cli.ts settings-init [delayMs]  launch the Settings instance
 //   npx tsx src/cli.ts pause | unpause          propose + apply the pause flag
-//   npx tsx src/cli.ts launch <goalAda> <fundraiseMin> <bps,bps,..> <stepMin> [streamMin] [reviewerKeyHash]
+//   npx tsx src/cli.ts launch <goalAda> <fundraiseMin> <bps,bps,..> <stepMin> [streamMin] [reviewerKeyHash | committee:<id>]
 //   npx tsx src/cli.ts pledge <campaignId> <ada>
 //   npx tsx src/cli.ts batch | finalize | cancel | approve | reject | refund | close <campaignId>
 //   npx tsx src/cli.ts claim                    claim every vested tranche streaming to the wallet
+//
+// Review committees (M-of-N), one member at a time:
+//   npx tsx src/cli.ts committee-init <threshold> <member,member,..>   members: addresses or key hashes
+//   npx tsx src/cli.ts committee-vote approve|reject <campaignId> <committeeId> <signer,signer,..> [note]
+//   npx tsx src/cli.ts committee-sign <vote file> [--hold]            add your signature; submits when complete
 
 const ADA = 1_000_000n;
 const fmtAda = (lovelace: bigint) => `${Number(lovelace) / 1e6} ADA`;
@@ -211,9 +222,91 @@ async function launch(args: string[]): Promise<void> {
     deadline,
     milestones,
     streamMs: Number(streamMin) * 60_000,
-    reviewer: { kind: "authorizer", credential: { kind: "key", hash: reviewerKey } },
+    reviewer: reviewerKey.startsWith("committee:")
+      ? { kind: "committee", walletPolicy: reviewerKey.slice("committee:".length), walletTokenName: COMMITTEE_TOKEN_NAME }
+      : { kind: "authorizer", credential: { kind: "key", hash: reviewerKey } },
   });
   await submit(built, provider, address, `Campaign launched: ${campaignId}`);
+}
+
+// ------------------------------------------------------------ committees
+
+const keyHashOf = (s: string) => (/^[0-9a-f]{56}$/i.test(s) ? s.toLowerCase() : paymentKeyHash(s));
+const committeeFile = (id: string) => join(dirname(deploymentFile()), "committees", `${id}.json`);
+
+function loadCommittee(id: string): CommitteeDeployment {
+  const path = committeeFile(id);
+  if (!existsSync(path)) {
+    throw new Error(`No committee file ${path}. Ask whoever set the committee up for it; it holds no secret.`);
+  }
+  return JSON.parse(readFileSync(path, "utf8")) as CommitteeDeployment;
+}
+
+async function committeeInit(args: string[]): Promise<void> {
+  const [threshold, list] = args;
+  if (!threshold || !list) throw new Error("usage: committee-init <threshold> <member,member,...>");
+  const env = requireEnv();
+  const { wallet, provider } = await createWalletFromEnv(env);
+  const address = await wallet.getChangeAddress();
+  const network = await resolveNetwork(env, provider);
+  const members = list.split(",").map((m) => keyHashOf(m.trim()));
+  const { built, deployment, scripts } = await launchCommittee({ provider, network, wallet, members, threshold: Number(threshold) });
+  await submit(built, provider, address, `Committee set up: any ${threshold} of ${members.length} members approve together. Its members can never change.`);
+  const path = committeeFile(scripts.walletPolicy);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, JSON.stringify(deployment, null, 2) + "\n");
+  console.log(`  committee id: ${scripts.walletPolicy}`);
+  console.log(`  saved to ${path}; share this file with the members.`);
+  console.log(`  name it as reviewer with: launch ... committee:${scripts.walletPolicy}`);
+}
+
+type VoteFile = { campaignId: string; decision: string; txHash: string; partialTx: string; missing: string[] };
+
+async function finishOrSave(built: BuiltTx, provider: ChainProvider, path: string, vote: Omit<VoteFile, "txHash" | "partialTx" | "missing">, hold: boolean): Promise<void> {
+  const missing = built.missing.map((k) => k.keyHash);
+  if (missing.length === 0 && !hold) {
+    await built.submit();
+    await waitForTx(provider, built.txHash);
+    console.log(`Every signature collected; the committee's decision is on chain.\n  tx: ${built.txHash}`);
+    return;
+  }
+  const file: VoteFile = { ...vote, txHash: built.txHash, partialTx: built.partialTx, missing };
+  writeFileSync(path, JSON.stringify(file, null, 2) + "\n");
+  console.log(
+    missing.length === 0
+      ? `Every signature collected; not submitted (--hold). Submit with: committee-sign ${path}`
+      : `Signed. Still to sign: ${missing.join(", ")}.\n  Pass ${path} on; each of them runs: committee-sign ${path}`,
+  );
+}
+
+async function committeeVote(args: string[]): Promise<void> {
+  const [decision, campaignId, committeeId, signerList, ...noteWords] = args;
+  if ((decision !== "approve" && decision !== "reject") || !campaignId || !committeeId || !signerList) {
+    throw new Error("usage: committee-vote approve|reject <campaignId> <committeeId> <signer,signer,...> [note]");
+  }
+  const env = requireEnv();
+  const { tranche, provider } = await connect();
+  const committee = new Committee({ provider, network: await resolveNetwork(env, provider), deployment: loadCommittee(committeeId) });
+  const signers = signerList.split(",").map((m) => keyHashOf(m.trim()));
+  const parts = await committee.voteParts(signers);
+  const note = noteWords.length ? { note: noteWords.join(" ") } : undefined;
+  const built = decision === "approve" ? await tranche.approve(campaignId, parts, note) : await tranche.reject(campaignId, parts, note);
+  await built.sign(); // this wallet pays; if it is a member, this is also its vote
+  await finishOrSave(built, provider, `vote-${campaignId.slice(0, 8)}-${built.txHash.slice(0, 8)}.json`, { campaignId, decision }, false);
+}
+
+async function committeeSign(args: string[]): Promise<void> {
+  const path = args.find((a) => !a.startsWith("--"));
+  if (!path) throw new Error("usage: committee-sign <vote file> [--hold]");
+  const env = requireEnv();
+  const { wallet, provider } = await createWalletFromEnv(env);
+  const vote = JSON.parse(readFileSync(path, "utf8")) as VoteFile;
+  const builder = new TxBuilder({ network: await resolveNetwork(env, provider), provider });
+  const built = await builder.fromCbor(vote.partialTx);
+  if (built.txHash !== vote.txHash) throw new Error("The vote file does not match its transaction.");
+  console.log(`${vote.decision} on campaign ${vote.campaignId}, tx ${built.txHash}`);
+  await built.sign({ signers: wallet });
+  await finishOrSave(built, provider, path, { campaignId: vote.campaignId, decision: vote.decision }, args.includes("--hold"));
 }
 
 async function withCampaign(command: string, id: string): Promise<void> {
@@ -275,6 +368,15 @@ async function main(): Promise<void> {
     case "launch":
       await launch(args);
       break;
+    case "committee-init":
+      await committeeInit(args);
+      break;
+    case "committee-vote":
+      await committeeVote(args);
+      break;
+    case "committee-sign":
+      await committeeSign(args);
+      break;
     case "pledge": {
       const [id, ada] = args;
       if (!id || !ada) throw new Error("usage: pledge <campaignId> <ada>");
@@ -310,7 +412,8 @@ async function main(): Promise<void> {
     default:
       throw new Error(
         `Unknown command "${command}". Use: status | settings-init | publish-script | pause | unpause | launch | ` +
-          "pledge | show | batch | finalize | cancel | approve | reject | refund | close | claim",
+          "pledge | show | batch | finalize | cancel | approve | reject | refund | close | claim | " +
+          "committee-init | committee-vote | committee-sign",
       );
   }
 }

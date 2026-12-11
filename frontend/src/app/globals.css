@@ -168,6 +168,7 @@ a.sr-only:focus { position: fixed; left: 12px; top: 12px; width: auto; height: a
 .textarea { min-height: 110px; resize: vertical; line-height: 1.5; }
 .amount { display: flex; align-items: center; height: 56px; border-radius: 12px; background: var(--cream-2); padding: 0 16px; box-shadow: inset 0 0 0 1px var(--line-strong); }
 .amount:focus-within { box-shadow: inset 0 0 0 2px var(--ink); }
+.amount select { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: 600 18px var(--sans); color: var(--ink); }
 .amount input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: 600 26px var(--sans); letter-spacing: -.02em; color: var(--ink); }
 .amount span { font-weight: 500; color: var(--ink-2); }
 .rows { margin: 14px 0 0; padding: 0; list-style: none; }
@@ -333,6 +334,15 @@ a.sr-only:focus { position: fixed; left: 12px; top: 12px; width: auto; height: a
 .tech dd { margin: 0; overflow-wrap: anywhere; }
 .wizard { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 40px; align-items: start; }
 .ms-edit { display: grid; grid-template-columns: minmax(0, 1fr) 90px 160px 36px; gap: 8px; align-items: end; margin-bottom: 10px; }
+.member-row { display: grid; grid-template-columns: minmax(0, 1fr) 36px; gap: 8px; align-items: end; margin-bottom: 10px; }
+.choice { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
+.choice label { position: relative; display: block; padding: 14px 16px; border-radius: 14px; background: var(--cream-2); box-shadow: inset 0 0 0 1px var(--hair); cursor: pointer; }
+.choice label.on { background: #fff; box-shadow: inset 0 0 0 2px var(--ink); }
+.choice label:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+.choice input { position: absolute; opacity: 0; pointer-events: none; }
+.choice b { display: block; font-size: 15px; font-weight: 600; }
+.choice small { display: block; margin-top: 4px; font-size: 12.5px; color: var(--ink-2); }
+@media (max-width: 560px) { .choice { grid-template-columns: 1fr; } }
 .icon-btn { width: 36px; height: 44px; border-radius: 10px; border: 0; background: var(--cream-2); box-shadow: inset 0 0 0 1px var(--hair); cursor: pointer; }
 .row-list { display: grid; gap: 12px; }
 .row-item { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; background: var(--white); border-radius: 14px; padding: 16px 18px; box-shadow: 0 0 0 1px rgba(40,30,21,.06); }

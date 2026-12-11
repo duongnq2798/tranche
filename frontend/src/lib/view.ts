@@ -6,7 +6,19 @@ import type { CampaignContent, DecisionNote } from "tranche-off-chain";
 export type ReviewerView =
   | { kind: "key"; hash: string }
   | { kind: "script"; hash: string }
-  | { kind: "committee"; policy: string };
+  | { kind: "committee"; policy: string; tokenName: string };
+
+/** What a reviewer has done on this deployment, read from the chain. */
+export type ReviewerRecord = {
+  /** Projects that named this reviewer, this one included. */
+  projects: number;
+  /** Of those, projects where the reviewer is the creator's own key. */
+  selfReviewed: number;
+  approved: number;
+  rejected: number;
+  /** Milestones whose review date passed without a decision. */
+  late: number;
+};
 
 export type StatusView =
   | { kind: "fundraising" }

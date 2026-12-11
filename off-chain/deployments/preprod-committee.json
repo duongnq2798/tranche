@@ -1,0 +1,55 @@
+{
+  "network": "preprod",
+  "txs": {
+    "fund": "5e6f0844f0417df83081ba3f43fed5a85516194d6d212e6595dff29de699fe64",
+    "committee": "a95ba81a2aadcb9cfc9eadc2e5ea357f78ad56654e1f0687c0ce17e05abcea09",
+    "launch": "603c278398da9e4886d6773fab10cada207f4740fbe9e2171cfe3fcc710e83df",
+    "pledge_alice_30": "8f998a92d74ffceb5b26b887457009c666d66297a141dfd3cec4cf3d99ad508b",
+    "pledge_bob_25": "c065ca0fb6444eda622417521f2cd550e55d48d5e3f0725106b3576f8afc8610",
+    "batch": "04d68062eb61df42b4c695e39c2585fe31b73aefd04ae99d3f2fa81d2254d4fa",
+    "finalize": "7f562a80d41066f681bebc3cfb883823a59adb074eb9d9a771732f03b5261f8e",
+    "approve_m1": "f041939d3e380fb9bdedfca364353d2399ec87acecd0376255cab79005fcdff8"
+  },
+  "actors": {
+    "creator": "addr_test1qp98e79g6xxz5flzyejqggw8uww7xawaqf73qvddwa6xg9plmufn7ka57v0w0d2gqfcn6waks9z9udpcu6s8f622dmtqlf4v0x",
+    "reviewer": "addr_test1qpfhwrkayvn5z7rhjv6a69g2a854v5jtplxsmjtflgw978tlm29nsv5xy6gdqguayq3n2upz9n9gyp0ayt4s87cguhhssnczrz",
+    "member2": "addr_test1qqyaahre7dlcg7hlrvtz6x8yvayr3emscmrtu7s2my8dmajjshcgpj3x8esl6r6xpu4dspls2ss0e0rkc87hep7csumqnamcma",
+    "member3": "addr_test1qz3slu3fjv74cdrk756g7ykvtgsl7kq9fnk2ltzym5f6pp3y3np7ps2yacwxluas2fh7adlw5ren5960dgkrrvlfhhxq48mxkq",
+    "alice": "addr_test1qze0af3kne2tnsd4h9mqf87mz7dgp57a4se6pp9j5xu8h8unrwwdvtlaa5hhehezc0qmmtjwny8y48aldv8c8qqgq0gq8e24ue",
+    "bob": "addr_test1qrzwmmfvztzen7lx6tmmp3x6a397klcrpwduvacpv5hdx0p4exy22tcgu73av6tfdqqprj4qdhgmffrrm0yxv80jfqaqqcwn2r"
+  },
+  "committee": {
+    "settingsSeed": {
+      "txHash": "1b8248174becb58eab18e8b553bda3219dfbc1c06f8288f7dc4ae82722d78e1f",
+      "outputIndex": 1
+    },
+    "walletSeed": {
+      "txHash": "5e6f0844f0417df83081ba3f43fed5a85516194d6d212e6595dff29de699fe64",
+      "outputIndex": 0
+    },
+    "adminKeyHash": "53770edd23274178779335dd150ae9e956524b0fcd0dc969fa1c5f1d",
+    "frozen": true,
+    "applyDelay": 86400000,
+    "members": [
+      "53770edd23274178779335dd150ae9e956524b0fcd0dc969fa1c5f1d",
+      "09dedc79f37f847aff1b162d18e4674838e770c6c6be7a0ad90eddf6",
+      "a30ff229933d5c3476f5348f12cc5a21ff58054cecafac44dd13a086"
+    ],
+    "threshold": 2
+  },
+  "committeeWallet": {
+    "policy": "abe52cd1609e7659b4e3f07f596feb53e76cb4bcf8c753b028e87ab2",
+    "address": "addr_test1wz472tx3vz08vkd5u0c87kt0adf7wm95hnuvw5as9r584vsdu4ulj"
+  },
+  "campaign": "5e6f0844f0417df83081ba3f43fed5a85516194d6d212e6595df0002",
+  "deadline": 1796982807000,
+  "final": {
+    "status": {
+      "kind": "active",
+      "next": 1
+    },
+    "raised": "55000000",
+    "released": "27500000",
+    "pool": "27500000"
+  }
+}

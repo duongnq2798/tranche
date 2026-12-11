@@ -8,6 +8,7 @@ import { PhaseTag, TrancheBar, Untrusted } from "@/components/bits";
 import { explorerAddress, explorerTx } from "@/lib/config";
 import { ada, approvedCount, dateOf, durationOf, milestoneName, percentRaised, phaseOf, relTime, segmentsOf, selfReviewed, titleOf } from "@/lib/view";
 import { lastDecision, readCampaign } from "@/server/campaigns";
+import { committeeConfig, reviewerRecord } from "@/server/history";
 import { network } from "@/server/provider";
 
 export const revalidate = 15;
@@ -55,7 +56,11 @@ export default async function Project({ params }: Props) {
   const now = Date.now();
   const phase = phaseOf(c, now);
   const segs = segmentsOf(c);
-  const decision = await lastDecision(c);
+  const [decision, record, committee] = await Promise.all([
+    lastDecision(c),
+    reviewerRecord(c.reviewer),
+    c.reviewer.kind === "committee" ? committeeConfig(c.reviewer.policy, c.reviewer.tokenName) : Promise.resolve(null),
+  ]);
   const content = c.content;
   const approved = approvedCount(c);
 
@@ -157,9 +162,19 @@ export default async function Project({ params }: Props) {
                   </>
                 ) : null}
                 {c.reviewer.kind === "committee"
-                  ? "A committee approves each milestone together from a shared wallet."
+                  ? committee
+                    ? `A committee of ${committee.members.length} approves each milestone: any ${committee.threshold} of them must sign together. The committee is fixed in the contract and cannot be swapped after launch.`
+                    : "A committee approves each milestone together from a shared wallet. It is fixed in the contract and cannot be swapped after launch."
                   : "One wallet approves each milestone. Its key is fixed in the contract and cannot be swapped after launch."}
               </p>
+              {record && (
+                <p className="small muted" style={{ margin: "10px 0 0" }}>
+                  {record.projects <= 1 && record.approved + record.rejected + record.late === 0
+                    ? "Track record: this is the first project this reviewer has taken on here."
+                    : `Track record on Tranche: ${record.projects} ${record.projects === 1 ? "project" : "projects"}, ${record.approved} ${record.approved === 1 ? "part" : "parts"} approved, ${record.rejected} rejected, ${record.late} ${record.late === 1 ? "review" : "reviews"} missed.`}{" "}
+                  Read from the chain, closed projects included.
+                </p>
+              )}
               {selfReviewed(c) && (
                 <p className="notice warn" role="note" style={{ marginTop: 12 }}>
                   <b>The creator reviews their own milestones</b>
@@ -207,7 +222,9 @@ export default async function Project({ params }: Props) {
                 </dd>
                 <dt>Reviewer</dt>
                 <dd className="mono">
-                  {c.reviewer.kind === "committee" ? `committee wallet ${c.reviewer.policy}` : `${c.reviewer.kind} hash ${c.reviewer.hash}`}
+                  {c.reviewer.kind === "committee"
+                    ? `committee wallet ${c.reviewer.policy}${committee ? `, members ${committee.members.join(", ")}` : ""}`
+                    : `${c.reviewer.kind} hash ${c.reviewer.hash}`}
                 </dd>
                 <dt>Contract output</dt>
                 <dd className="mono">

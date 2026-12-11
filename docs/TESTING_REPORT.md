@@ -7,13 +7,15 @@ Three layers of tests, plus runs on preprod. Everything below can be re-run: the
 | Layer | What | Result |
 |---|---|---|
 | Validator (Aiken) | 92 tests: one per rule, most building a transaction that breaks exactly that rule | 92 passed |
-| Off-chain library | 30 unit tests (CBOR round trips, money math, metadata, Settings) | 30 passed |
-| End to end on a devnet | 1 test: two full campaigns on a Yaci devnet with five wallets | passed in 365 s |
-| Web app | 18 tests: the money math, the launch-form rules, display helpers, the chain proxy allowlist | 18 passed |
+| Off-chain library | 34 unit tests (CBOR round trips, money math, metadata, Settings, committees) | 34 passed |
+| End to end on a devnet | 1 test: three full campaigns on a Yaci devnet with seven wallets, one reviewed by a 2-of-3 committee | passed in 386 s |
+| Web app | 19 tests: the money math, the launch-form rules (committees included), display helpers, the chain proxy allowlist | 19 passed |
 | Preprod lifecycle | Two campaigns, four wallets, every action, real ledger | 20 transactions confirmed; balances as expected |
 | Preprod, through the web app's chain proxy | Pledge, cancel, 8 pledges, one batch of 8 | 11 transactions confirmed; found and fixed one proxy bug |
 | Preprod, with the reference script | The same run, reading the script instead of carrying it | 11 transactions confirmed; Tranche transactions 4–20 times smaller |
 | Preprod, over Koios with no key | Pledge, cancel, pledge, batch | 4 transactions confirmed |
+| Preprod, reviewed by a committee | A 2-of-3 committee set up, a project launched under it, backed, finalized, milestone 1 approved by two members | 8 transactions confirmed; the committee's wallet unchanged |
+| Preprod, committee CLI | A vote built by one wallet, signed by two members in turn from a file | same transaction hash at every hand-off; held, not submitted |
 
 `just test` with `CARDANO_INIT_REQUIRE_DEVNET=1`, run on a fresh clone of the GitHub repository, ran every layer except the preprod runs in one go: on-chain check, off-chain tests, frontend type-check and tests, then the devnet integration test. It ended with "All tests passed". Machine: a Linux VPS (Ubuntu), Aiken 1.1.24, Node 22, Yaci DevKit 0.12.
 
@@ -39,14 +41,16 @@ just test-off-chain
 |---|---|---|
 | `src/contract.test.ts` | 17 | campaign ids and token names; datum CBOR round trips; release and refund math (each milestone's share less the fee, exact remainder at the last, pro rata refunds); launch terms; the script is bound to Settings and to the library vesting hash |
 | `src/settings.test.ts` | 6 | the Settings NFT and address from a deployment; parameter round trips; the 5% fee cap |
+| `src/committee.test.ts` | 4 | a committee's scripts and the reviewer value a campaign stores; frozen and changeable committees get different scripts; members and threshold read back from a Settings datum; a vote with fewer signatures than the threshold is refused, and repeated or non-member keys do not count |
 | `src/metadata.test.ts` | 7 | 64-byte chunking that never splits a character; campaign and note round trips; junk and control characters are dropped |
 
 ## End to end on a devnet
 
-`src/contract.integration.test.ts` runs on a fresh Yaci devnet with five wallets: the protocol admin, a creator, a reviewer and two backers.
+`src/contract.integration.test.ts` runs on a fresh Yaci devnet with seven wallets: the protocol admin, a creator, a reviewer, two backers and two more committee members.
 
 - **Campaign A succeeds.** Two backers pledge. A pledge is cancelled, and a stranger's attempt to cancel it is refused. Anyone batches. Finalize is refused before the deadline, then succeeds. The creator's attempt to approve in the reviewer's place is refused. The reviewer approves milestone 1 with a note; the creator claims the vested stream; milestone 2 is approved. The creator closes the campaign.
 - **Campaign B fails.** Milestone 1 is approved; a stranger's early reject is refused; the reviewer rejects milestone 2. The protocol is then **paused** through Settings (propose, wait, apply), and both backers still refund: 18 ADA and 42 ADA, exactly their pro-rata share of the 60 ADA left. The creator closes the campaign.
+- **Campaign C is reviewed by a committee.** The reviewer sets up a 2-of-3 committee with two more members. One member's signature alone is refused, and so is the reviewer's own key acting as a single reviewer. Two members approve milestone 1 (12 of 30 ADA released); a different pair rejects milestone 2 before its date. The committee's wallet holds exactly what it held before both votes. The backer refunds the 18 ADA left and the creator closes the campaign.
 
 ```bash
 just test-integration
@@ -91,6 +95,32 @@ What the numbers show:
 - Fees are 0.57–0.70 ADA per Tranche action; a pledge order, which runs no script, costs 0.17 ADA.
 - Execution stays far under the limits: a batch of 2 orders uses 6% of the memory limit; any other action under 3%.
 - Pledge orders are plain payments to the script; no script runs until they are batched or cancelled.
+
+## On preprod: a committee reviews
+
+`off-chain/scripts/preprod-committee.ts` ran a project reviewed by a 2-of-3 committee. The committee is the reviewer wallet of the lifecycle run plus two new wallets that only sign and hold nothing. Its membership is frozen. The full log, with the committee's deployment, is `off-chain/deployments/preprod-committee.json`.
+
+- **Committee** id `abe52cd1609e7659b4e3f07f596feb53e76cb4bcf8c753b028e87ab2` (the policy id of its wallet NFT), any 2 of 3 members.
+- **Project** [`5e6f0844f041…`](https://tranche-bay.vercel.app/p/5e6f0844f0417df83081ba3f43fed5a85516194d6d212e6595df0002): 55 ADA raised, milestone 1 approved by two members, 27.5 ADA released, 27.5 ADA held for backers. Milestone 2 stays open for review until 23 December 2026.
+
+```bash
+cd off-chain && npx tsx scripts/preprod-committee.ts
+```
+
+| Step | Signed by | Transaction | Size (bytes) | Fee (ADA) |
+|---|---|---|---|---|
+| Top up the reviewer and a backer | creator | [`5e6f0844f041…`](https://preprod.cardanoscan.io/transaction/5e6f0844f0417df83081ba3f43fed5a85516194d6d212e6595dff29de699fe64) | 571 | 0.18 |
+| Set up the committee: its Settings and its wallet, in one transaction | reviewer (admin) | [`a95ba81a2aad…`](https://preprod.cardanoscan.io/transaction/a95ba81a2aadcb9cfc9eadc2e5ea357f78ad56654e1f0687c0ce17e05abcea09) | 9,436 | 0.59 |
+| Launch the project, reviewer = the committee | creator | [`603c278398da…`](https://preprod.cardanoscan.io/transaction/603c278398da9e4886d6773fab10cada207f4740fbe9e2171cfe3fcc710e83df) | 1,628 | 0.40 |
+| Pledge 30 ADA | backer 1 | [`8f998a92d74f…`](https://preprod.cardanoscan.io/transaction/8f998a92d74ffceb5b26b887457009c666d66297a141dfd3cec4cf3d99ad508b) | 427 | 0.17 |
+| Pledge 25 ADA | backer 2 | [`c065ca0fb644…`](https://preprod.cardanoscan.io/transaction/c065ca0fb6444eda622417521f2cd550e55d48d5e3f0725106b3576f8afc8610) | 427 | 0.17 |
+| Batch both pledges | backer 2 | [`04d68062eb61…`](https://preprod.cardanoscan.io/transaction/04d68062eb61df42b4c695e39c2585fe31b73aefd04ae99d3f2fa81d2254d4fa) | 1,442 | 0.44 |
+| Finalize after the deadline | backer 1 | [`7f562a80d410…`](https://preprod.cardanoscan.io/transaction/7f562a80d41066f681bebc3cfb883823a59adb074eb9d9a771732f03b5261f8e) | 941 | 0.35 |
+| Approve milestone 1 | 2 of 3 members | [`f041939d3e38…`](https://preprod.cardanoscan.io/transaction/f041939d3e380fb9bdedfca364353d2399ec87acecd0376255cab79005fcdff8) | 7,594 | 0.70 |
+
+The approval is larger than a single reviewer's because the smart wallet's script travels in the transaction. Publishing it as a reference script, as Tranche's own is, would shrink it.
+
+**The CLI hand-off.** `committee-vote` built an approval of milestone 2 with the creator's wallet paying, and wrote it to a file. The reviewer ran `committee-sign` on the file, then the second member ran `committee-sign --hold`. The transaction hash was the same at every step, the CLI reported every signature collected, and the file was deleted unsent, so milestone 2 is still open.
 
 ## On preprod, through the web app's chain proxy
 
@@ -144,5 +174,5 @@ Each extra order adds about 190 bytes and 1.9% of the memory limit. With the val
 
 - **Browser wallets.** The proxy run used a mnemonic wallet. Lace and Eternl were not driven end to end by a test; collateral handling differs between them.
 - **No Playwright test** drives the pages with a mock CIP-30 wallet.
-- **The committee reviewer** (smart wallet, M-of-N) is covered by Aiken tests but not by the devnet or preprod runs.
+- **Committee signing in the browser.** Committees were tested through the library, the devnet test, the preprod run and the CLI. The web app shows committees and lets a creator set one up, but members cannot yet pass a half-signed transaction to each other in the browser.
 - **The fee output.** A 1% fee below 1 ADA must still be paid as a 1 ADA output, the ledger's minimum. The campaign pays only the exact fee; the wallet that submits the approval (the reviewer) tops up the rest, up to 1 ADA per approval on tranches under 100 ADA.

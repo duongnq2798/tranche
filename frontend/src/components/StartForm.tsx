@@ -3,12 +3,13 @@
 // Words go into the launch transaction's metadata; the money plan into the
 // contract. Both are public and permanent, and the form says so.
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import type { Reviewer } from "tranche-off-chain";
 
 import { TxStatus } from "@/components/bits";
 import { useTx } from "@/lib/client/tx";
 import { useWallet } from "@/lib/client/wallet";
-import { checkDraft, type Draft, endOfDay } from "@/lib/terms";
+import { checkDraft, type Draft, endOfDay, MAX_MEMBERS } from "@/lib/terms";
 import { ada, type CampaignView, dateOf, parseAda } from "@/lib/view";
 
 import { ConnectInline } from "./actions/Connect";
@@ -26,7 +27,10 @@ function initial(): Draft {
     risks: "",
     link: "",
     reviewerName: "",
+    reviewerKind: "wallet",
     reviewer: "",
+    members: ["", "", ""],
+    threshold: "2",
     goal: "1000",
     closes: day(14),
     streamDays: "30",
@@ -43,6 +47,10 @@ export function StartForm({ limits, reserve, feeBps }: { limits: Limits; reserve
   const [d, setD] = useState<Draft>(initial);
   const [tried, setTried] = useState(false);
   const [launched, setLaunched] = useState<string | null>(null);
+  /** Which of the launch's transactions is in flight, when a committee needs its own first. */
+  const [stage, setStage] = useState<"committee" | "project" | null>(null);
+  /** A committee set up on an earlier try, reused while its members and threshold stay the same. */
+  const madeCommittee = useRef<{ key: string; reviewer: Reviewer } | null>(null);
   const { phase, run, busy } = useTx();
   const { errors, terms } = useMemo(() => checkDraft(d, Date.now()), [d]);
   const err = (k: string) => (tried ? errors[k] : undefined);
@@ -81,20 +89,44 @@ export function StartForm({ limits, reserve, feeBps }: { limits: Limits; reserve
     }
   };
 
-  const launch = () => {
+  const keyOf = async (r: string) => {
+    const { paymentKeyHash } = await import("tranche-off-chain");
+    return /^[0-9a-f]{56}$/i.test(r) ? r.toLowerCase() : paymentKeyHash(r);
+  };
+
+  const launch = async () => {
     setTried(true);
     if (!terms) return;
-    void run(async () => {
+    let reviewer: Reviewer;
+    if (d.reviewerKind === "committee") {
+      const members = d.members.map((m) => m.trim());
+      const key = `${members.join(",")}/${d.threshold}`;
+      if (madeCommittee.current?.key !== key) {
+        setStage("committee");
+        let made: Reviewer | null = null;
+        const hash = await run(async () => {
+          const r = await w.setUpCommittee(await Promise.all(members.map(keyOf)), Number(d.threshold));
+          made = r.reviewer;
+          return r.built;
+        });
+        if (!hash || !made) return;
+        madeCommittee.current = { key, reviewer: made };
+        // Give the wallet a moment to see that the committee spent two of its coins.
+        await new Promise((r) => setTimeout(r, 8_000));
+      }
+      reviewer = madeCommittee.current!.reviewer;
+    } else {
+      reviewer = { kind: "authorizer", credential: { kind: "key", hash: await keyOf(d.reviewer.trim()) } };
+    }
+    setStage(d.reviewerKind === "committee" ? "project" : null);
+    await run(async () => {
       const k = await w.contract();
-      const { paymentKeyHash } = await import("tranche-off-chain");
-      const r = d.reviewer.trim();
-      const hash = /^[0-9a-f]{56}$/i.test(r) ? r.toLowerCase() : paymentKeyHash(r);
       const { built, campaignId } = await k.launch({
         goal: terms.goal,
         deadline: terms.deadline,
         streamMs: terms.streamMs,
         milestones: terms.milestones.map(({ bps, deadline }) => ({ bps, deadline })),
-        reviewer: { kind: "authorizer", credential: { kind: "key", hash } },
+        reviewer,
         content: {
           title: d.title,
           summary: d.summary,
@@ -127,7 +159,7 @@ export function StartForm({ limits, reserve, feeBps }: { limits: Limits; reserve
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          launch();
+          void launch();
         }}
         noValidate
       >
@@ -221,20 +253,97 @@ export function StartForm({ limits, reserve, feeBps }: { limits: Limits; reserve
           <h2 className="serif" style={{ fontSize: 28, margin: "0 0 16px" }}>
             3. Who reviews each milestone
           </h2>
-          {field("reviewerName", "Reviewer’s name", "Who they are, in words backers recognise.")}
-          <label className="field">
-            <span>Reviewer’s wallet address</span>
-            <input className="input mono" value={d.reviewer} onChange={(e) => set("reviewer", e.target.value.trim())} aria-invalid={!!err("reviewer")} placeholder="addr_test1…" />
-            {err("reviewer") ? (
-              <small style={{ color: "var(--danger)" }}>{err("reviewer")}</small>
-            ) : (
-              <small>Only this wallet can approve. It is fixed at launch and can never be changed.</small>
-            )}
-          </label>
-          {w.connected && (
-            <button type="button" className="btn-text small" onClick={useMine}>
-              Use my own wallet, for a test run
-            </button>
+          <div className="choice" role="radiogroup" aria-label="Who reviews">
+            {(
+              [
+                ["wallet", "One reviewer", "A person or organisation you trust signs each approval."],
+                ["committee", "A committee", "Several reviewers; a set number of them must sign together."],
+              ] as const
+            ).map(([kind, title, text]) => (
+              <label key={kind} className={d.reviewerKind === kind ? "on" : undefined}>
+                <input type="radio" name="reviewerKind" checked={d.reviewerKind === kind} onChange={() => set("reviewerKind", kind)} />
+                <b>{title}</b>
+                <small>{text}</small>
+              </label>
+            ))}
+          </div>
+          {field("reviewerName", d.reviewerKind === "committee" ? "The committee’s name" : "Reviewer’s name", "Who they are, in words backers recognise.")}
+          {d.reviewerKind === "wallet" ? (
+            <>
+              <label className="field">
+                <span>Reviewer’s wallet address</span>
+                <input className="input mono" value={d.reviewer} onChange={(e) => set("reviewer", e.target.value.trim())} aria-invalid={!!err("reviewer")} placeholder="addr_test1…" />
+                {err("reviewer") ? (
+                  <small style={{ color: "var(--danger)" }}>{err("reviewer")}</small>
+                ) : (
+                  <small>Only this wallet can approve. It is fixed at launch and can never be changed.</small>
+                )}
+              </label>
+              {w.connected && (
+                <button type="button" className="btn-text small" onClick={useMine}>
+                  Use my own wallet, for a test run
+                </button>
+              )}
+            </>
+          ) : (
+            <>
+              {d.members.map((m, i) => (
+                <div key={i} className="member-row">
+                  <label className="field" style={{ margin: 0 }}>
+                    <span>Member {i + 1}’s wallet address</span>
+                    <input
+                      className="input mono"
+                      value={m}
+                      onChange={(e) => set("members", d.members.map((x, j) => (j === i ? e.target.value.trim() : x)))}
+                      aria-invalid={!!err(`member${i}`)}
+                      aria-describedby={err(`member${i}`) ? `member${i}-err` : undefined}
+                      placeholder="addr_test1…"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    aria-label={`Remove member ${i + 1}`}
+                    disabled={d.members.length <= 2}
+                    onClick={() => setD((x) => ({ ...x, members: x.members.filter((_, j) => j !== i), threshold: String(Math.min(Number(x.threshold) || 2, Math.max(2, x.members.length - 1))) }))}
+                  >
+                    ×
+                  </button>
+                  {err(`member${i}`) && (
+                    <small id={`member${i}-err`} style={{ gridColumn: "1 / -1", color: "var(--danger)", fontSize: 12.5 }}>
+                      {err(`member${i}`)}
+                    </small>
+                  )}
+                </div>
+              ))}
+              {err("members") && (
+                <p className="small" style={{ color: "var(--danger)" }}>
+                  {err("members")}
+                </p>
+              )}
+              <button type="button" className="btn btn-soft" onClick={() => set("members", [...d.members, ""])} disabled={d.members.length >= MAX_MEMBERS}>
+                Add a member
+              </button>
+              <label className="field" style={{ marginTop: 18, marginBottom: 10, maxWidth: 240 }}>
+                <span>Signatures needed to approve</span>
+                <div className="amount" style={{ height: 46 }}>
+                  <select value={d.threshold} onChange={(e) => set("threshold", e.target.value)} aria-invalid={!!err("threshold")} style={{ fontSize: 18 }}>
+                    {Array.from({ length: Math.max(1, d.members.length - 1) }, (_, i) => String(i + 2)).map((n) => (
+                      <option key={n} value={n}>
+                        {n}
+                      </option>
+                    ))}
+                  </select>
+                  <span>of {d.members.length}</span>
+                </div>
+                {err("threshold") && <small style={{ color: "var(--danger)" }}>{err("threshold")}</small>}
+              </label>
+              <p className="small muted" style={{ margin: 0 }}>
+                No single member can release money. The members are fixed at launch: nobody can add or remove one later. Launching takes two
+                signatures in your wallet, one to set up the committee and one to launch the project; about 6 ADA stays with the committee’s
+                records.
+              </p>
+            </>
           )}
         </section>
       </form>
@@ -270,7 +379,7 @@ export function StartForm({ limits, reserve, feeBps }: { limits: Limits; reserve
             </div>
           ) : (
             <>
-              <button type="button" className="btn btn-ink" style={{ width: "100%", height: 50, marginTop: 14 }} disabled={busy || phase.kind === "done"} onClick={launch}>
+              <button type="button" className="btn btn-ink" style={{ width: "100%", height: 50, marginTop: 14 }} disabled={busy || (phase.kind === "done" && !!launched)} onClick={() => void launch()}>
                 Launch the project
               </button>
               {tried && Object.keys(errors).length > 0 && (
@@ -278,7 +387,12 @@ export function StartForm({ limits, reserve, feeBps }: { limits: Limits; reserve
                   {Object.keys(errors).length === 1 ? "One thing needs fixing" : `${Object.keys(errors).length} things need fixing`} before launch.
                 </div>
               )}
-              <TxStatus phase={phase} network={w.config.network} done="Launched." />
+              {stage && phase.kind !== "idle" && (
+                <p className="small muted" style={{ margin: "12px 0 0" }}>
+                  {stage === "committee" ? "Step 1 of 2: setting up the committee." : "Step 2 of 2: launching the project."}
+                </p>
+              )}
+              <TxStatus phase={phase} network={w.config.network} done={stage === "committee" ? "Committee set up." : "Launched."} />
               {phase.kind === "done" && launched && (
                 <Link className="btn btn-soft" style={{ width: "100%", marginTop: 8 }} href={`/p/${launched}`}>
                   Open your project page

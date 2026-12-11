@@ -10,7 +10,10 @@ const good: Draft = {
   risks: "",
   link: "",
   reviewerName: "",
-  reviewer: "addr_test1...",
+  reviewerKind: "wallet",
+  reviewer: "addr_test1qp98e79g6xxz5flzyejqggw8uww7xawaqf73qvddwa6xg9plmufn7ka57v0w0d2gqfcn6waks9z9udpcu6s8f622dmtqlf4v0x",
+  members: [],
+  threshold: "2",
   goal: "1000",
   closes: "2027-01-10",
   streamDays: "30",
@@ -21,6 +24,18 @@ const good: Draft = {
 };
 
 describe("checkDraft", () => {
+  it("checks a committee: members, duplicates and the number of signatures", () => {
+    const A = "a1".repeat(28);
+    const B = "b2".repeat(28);
+    const committee = { ...good, reviewerKind: "committee" as const, reviewer: "" };
+    expect(checkDraft({ ...committee, members: [A, B], threshold: "2" }, now).errors).toEqual({});
+    expect(checkDraft({ ...committee, members: [A], threshold: "2" }, now).errors.members).toMatch(/two members/);
+    expect(checkDraft({ ...committee, members: [A, A], threshold: "2" }, now).errors.member1).toMatch(/already/);
+    expect(checkDraft({ ...committee, members: [A, "hello"], threshold: "2" }, now).errors.member1).toMatch(/not a Cardano/);
+    expect(checkDraft({ ...committee, members: [A, B], threshold: "3" }, now).errors.threshold).toMatch(/between 2 and 2/);
+    expect(checkDraft({ ...committee, members: [A, B], threshold: "1" }, now).errors.threshold).toBeTruthy();
+  });
+
   it("accepts a good draft and converts it to terms", () => {
     const { errors, terms } = checkDraft(good, now);
     expect(errors).toEqual({});

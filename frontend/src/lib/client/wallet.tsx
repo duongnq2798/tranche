@@ -3,7 +3,8 @@
 // the person connects. Mesh and the off-chain library load only when the
 // contract is first asked for, so a visitor who just reads never pays for them.
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import type { TrancheContract } from "tranche-off-chain";
+import type { BuiltTx } from "@meshsdk/core";
+import type { CommitteeDeployment, Reviewer, TrancheContract } from "tranche-off-chain";
 
 import type { PublicConfig } from "@/lib/config";
 
@@ -23,6 +24,8 @@ type WalletState = {
   contract(): Promise<TrancheContract>;
   /** The connected wallet's address and payment key hash. */
   key(): Promise<{ address: string; keyHash: string }>;
+  /** Build the transaction that sets up a review committee, paid by the connected wallet. */
+  setUpCommittee(members: string[], threshold: number): Promise<{ built: BuiltTx; deployment: CommitteeDeployment; reviewer: Reviewer }>;
 };
 
 const Ctx = createContext<WalletState | null>(null);
@@ -120,9 +123,20 @@ export function WalletProvider({ config, children }: { config: PublicConfig; chi
     return keyRef.current;
   }, [contract]);
 
+  const setUpCommittee = useCallback(
+    async (members: string[], threshold: number) => {
+      if (!api.current) throw new Error("Connect a wallet first.");
+      const wallet = api.current;
+      const [{ launchCommittee }, { ProxyProvider }] = await Promise.all([import("tranche-off-chain"), import("./proxy-provider")]);
+      const r = await launchCommittee({ provider: new ProxyProvider(), network: config.network, wallet: wallet as never, members, threshold });
+      return { built: r.built, deployment: r.deployment, reviewer: r.scripts.reviewer };
+    },
+    [config.network],
+  );
+
   const value = useMemo(
-    () => ({ config, wallets, connected, connecting, error, connect, disconnect, contract, key }),
-    [config, wallets, connected, connecting, error, connect, disconnect, contract, key],
+    () => ({ config, wallets, connected, connecting, error, connect, disconnect, contract, key, setUpCommittee }),
+    [config, wallets, connected, connecting, error, connect, disconnect, contract, key, setUpCommittee],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

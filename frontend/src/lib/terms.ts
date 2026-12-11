@@ -14,12 +14,25 @@ export type Draft = {
   risks: string;
   link: string;
   reviewerName: string;
+  /** "wallet": one reviewer wallet; "committee": members who sign together. */
+  reviewerKind: "wallet" | "committee";
   reviewer: string;
+  /** Committee members' addresses (or payment key hashes). */
+  members: string[];
+  /** How many members must sign, as typed. */
+  threshold: string;
   goal: string;
   closes: string;
   streamDays: string;
   milestones: DraftMilestone[];
 };
+
+export const MAX_MEMBERS = 7;
+
+/** A Cardano address or a payment key hash, by its shape. The key is read from it at launch. */
+export function looksLikeWallet(s: string): boolean {
+  return /^[0-9a-fA-F]{56}$/.test(s) || /^addr(_test)?1[02-9ac-hj-np-z]{20,}$/.test(s);
+}
 
 export type Checked = {
   goal: bigint;
@@ -46,7 +59,19 @@ export function checkDraft(d: Draft, now: number, maxMilestones = 10): { errors:
   else if (deadline <= now + DAY / 2) e.closes = "Collection must stay open for at least a day.";
   const days = Number(d.streamDays);
   if (!Number.isInteger(days) || days < 1 || days > 365) e.streamDays = "Choose between 1 and 365 days.";
-  if (!d.reviewer.trim()) e.reviewer = "Name the wallet that will review each milestone.";
+  if (d.reviewerKind === "committee") {
+    const members = d.members.map((m) => m.trim());
+    members.forEach((m, i) => {
+      if (!m) e[`member${i}`] = "Paste this member’s wallet address, or remove the row.";
+      else if (!looksLikeWallet(m)) e[`member${i}`] = "This is not a Cardano wallet address.";
+      else if (members.indexOf(m) !== i) e[`member${i}`] = "This member is already listed.";
+    });
+    if (members.length < 2) e.members = "A committee needs at least two members.";
+    else if (members.length > MAX_MEMBERS) e.members = `A committee can have at most ${MAX_MEMBERS} members.`;
+    const t = Number(d.threshold);
+    if (!Number.isInteger(t) || t < 2 || t > members.length) e.threshold = `Choose between 2 and ${Math.max(2, members.length)}.`;
+  } else if (!d.reviewer.trim()) e.reviewer = "Name the wallet that will review each milestone.";
+  else if (!looksLikeWallet(d.reviewer.trim())) e.reviewer = "This is not a Cardano wallet address.";
   if (d.milestones.length === 0) e.milestones = "Add at least one milestone.";
   if (d.milestones.length > maxMilestones) e.milestones = `At most ${maxMilestones} milestones are allowed.`;
 

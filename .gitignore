@@ -34,3 +34,6 @@ off-chain/settings.json
 # Local-only scripts and state (test wallets, scratch runs)
 *.local.ts
 *.local.json
+
+# Committee votes being passed between members (no secrets, but transient)
+off-chain/vote-*.json

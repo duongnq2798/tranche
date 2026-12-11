@@ -48,13 +48,14 @@ Every value can be checked on [preprod Cardanoscan](https://preprod.cardanoscan.
 
 Protocol parameters: not paused, 1% fee on each approved payout, minimum pledge 5 ADA, at most 10 milestones per project.
 
-Three projects run on this deployment:
+Four projects run on this deployment:
 
 | Project | What happened |
 |---|---|
 | [A public test project](https://tranche-bay.vercel.app/p/7375843109951fe0c1c6d69dec8ae1174c0e55a600fd88516b150001) | Open for pledges, so anyone can try the flow. Its reviewer is the creator's own wallet, and the page says so. |
 | [A project that delivers](https://tranche-bay.vercel.app/p/a58e78b1c644d68113510c52e750b40dc1ac44eddddcf8c4a73a0001) | Two backers, 110 ADA. Both milestones approved; the creator was paid in two streams. |
 | [A project that stops halfway](https://tranche-bay.vercel.app/p/d87e65447d3d67096572130609c0a2b8dcdb6755c4eb53abd10d0001) | First milestone paid, second rejected. The backers took back the other 60 ADA, 18 and 42 ADA, in proportion to their pledges. |
+| [A project a committee reviews](https://tranche-bay.vercel.app/p/5e6f0844f0417df83081ba3f43fed5a85516194d6d212e6595df0002) | Any 2 of 3 reviewers must sign. Milestone 1 was approved by two of them; milestone 2 is open for review until 23 December 2026. |
 
 Every transaction of those runs is listed in the [testing report](docs/TESTING_REPORT.md).
 
@@ -110,6 +111,16 @@ just -f off-chain/Justfile settings-init 3600000            # deploy your own Se
 just -f off-chain/Justfile publish-script                   # then publish the Tranche script once as a reference script
 ```
 
+A review committee signs one member at a time, passing a file that holds no secret:
+
+```bash
+cd off-chain
+npx tsx src/cli.ts committee-init 2 <addr1>,<addr2>,<addr3>               # any 2 of 3; prints the committee id
+npx tsx src/cli.ts launch 100 60 4000,6000 30 60 committee:<committee-id>   # a project the committee reviews
+npx tsx src/cli.ts committee-vote approve <project-id> <committee-id> <addr1>,<addr2> "Checked the demo"
+npx tsx src/cli.ts committee-sign vote-<…>.json                              # each listed member, in turn; the last one submits
+```
+
 ## How it is built
 
 | Folder | What is in it |
@@ -126,7 +137,7 @@ Tranche uses three contracts from IOG's [contracts-library](https://github.com/i
 
 - **Settings** holds the protocol parameters. A change waits an hour before it applies.
 - **Linear vesting** streams every approved payout.
-- **Smart wallet** lets an M-of-N committee act as a project's reviewer.
+- **Smart wallet** lets an M-of-N committee act as a project's reviewer. Tranche sets committees up with their members frozen, so backers know who decides.
 
 The project was scaffolded with [cardano-init](https://github.com/input-output-hk/cardano-init) (`--contracts-library`, Yaci devnet); its first commit is that scaffold. `AGENTS.md` is cardano-init's guide for coding assistants working in this repository.
 

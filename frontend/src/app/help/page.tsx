@@ -158,6 +158,23 @@ export default function Help() {
                 creator, or reject, which ends the payouts so backers take back the rest. Each decision can carry a short public note.
               </p>
             </Q>
+            <Q q="Can several people review together?">
+              <p>
+                Yes. When you start a project, choose <b>A committee</b>, paste each member&rsquo;s wallet address, and choose how many of them must
+                sign. An approval then needs that many members to sign the same transaction, so no single member can release money. The members are
+                fixed at launch. On the project page, backers see how many members there are and how many must sign.
+              </p>
+              <p>
+                Today a committee signs its decisions with the command-line tool, which collects each member&rsquo;s signature; the website shows the
+                result. Signing in the browser is planned.
+              </p>
+            </Q>
+            <Q q="Where do I see a reviewer&rsquo;s past decisions?">
+              <p>
+                On every project page, under &ldquo;Who reviews&rdquo;: how many projects the reviewer took on, how many parts they approved and
+                rejected, and how many reviews they let pass their date. It is read from the chain and includes projects that have since closed.
+              </p>
+            </Q>
             <Q q="What if I cannot decide in time?">
               <p>
                 After a milestone&rsquo;s review date, anyone can end the payouts, and backers take back what was not paid. A late reviewer can never

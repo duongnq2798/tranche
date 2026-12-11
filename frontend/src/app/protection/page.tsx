@@ -53,7 +53,9 @@ export default function Protection() {
               </li>
               <li>
                 <span>
-                  <b>A dishonest reviewer can approve bad work.</b> The contract limits the damage to one milestone at a time, but cannot stop it.
+                  <b>A dishonest reviewer can approve bad work.</b> The contract limits the damage to one milestone at a time, but cannot stop it. A
+                  committee spreads that trust: an approval then needs several members to sign, but if enough of them agree, they can still approve
+                  bad work.
                 </span>
               </li>
               <li>

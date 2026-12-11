@@ -55,7 +55,7 @@ const sum = (xs: bigint[]) => xs.reduce((a, b) => a + b, 0n);
 function toView(d: CampaignDatum, utxo: { txHash: string; outputIndex: number }): CampaignView {
   const reviewer: CampaignView["reviewer"] =
     d.reviewer.kind === "committee"
-      ? { kind: "committee", policy: d.reviewer.walletPolicy }
+      ? { kind: "committee", policy: d.reviewer.walletPolicy, tokenName: d.reviewer.walletTokenName }
       : { kind: d.reviewer.credential.kind, hash: d.reviewer.credential.hash };
   return {
     id: d.campaignId,

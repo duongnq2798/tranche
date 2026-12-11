@@ -4,6 +4,7 @@ import { config as loadDotenv } from "dotenv";
 import { type BuiltTx, MeshWallet, type NetworkInput, YaciProvider } from "@meshsdk/core";
 import { describe, expect, it } from "vitest";
 
+import { Committee, launchCommittee } from "./committee.js";
 import { hasBundledBlueprint, type SettingsRef } from "./contract.js";
 import { resolveNetwork, waitForTx, waitUntil } from "./node.js";
 import { launchSettings, ProtocolSettings } from "./settings.js";
@@ -144,6 +145,32 @@ type Actor = { wallet: MeshWallet; address: string; tranche: TrancheContract };
     const reviewerKey = (await reviewer.tranche.walletKey()).keyHash;
     const creatorKey = (await creator.tranche.walletKey()).keyHash;
 
+    // A 2-of-3 review committee (contracts-library smart wallet): the reviewer
+    // sets it up, with two more members.
+    const member2 = await actor();
+    const member3 = await actor();
+    const m2Key = (await member2.tranche.walletKey()).keyHash;
+    const m3Key = (await member3.tranche.walletKey()).keyHash;
+    const launchedCommittee = await launchCommittee({
+      provider,
+      network,
+      wallet: reviewer.wallet,
+      members: [reviewerKey, m2Key, m3Key],
+      threshold: 2,
+    });
+    await run(launchedCommittee.built, reviewer.address);
+    const committee = new Committee({ provider, network, deployment: launchedCommittee.deployment });
+    const walletBefore = (await committee.walletUtxo()).output.amount;
+
+    /** A committee decision, signed by `signers` (the first one pays). */
+    async function byCommittee(build: Promise<BuiltTx>, signers: Actor[]): Promise<string> {
+      const built = await build;
+      await built.sign({ signers: signers.map((a) => a.wallet) });
+      await built.submit();
+      await waitForTx(provider, built.txHash, signers[0]!.address);
+      return built.txHash;
+    }
+
     // ---------------------------------------------------------- launch A, B
     const now = await creator.tranche.now();
     const deadline = now + 120_000;
@@ -166,6 +193,9 @@ type Actor = { wallet: MeshWallet; address: string; tranche: TrancheContract };
     await run(a.built, creator.address);
     const b = await creator.tranche.launch(terms);
     await run(b.built, creator.address);
+    // C is reviewed by the committee: 30 ADA goal, 40% / 60%.
+    const c = await creator.tranche.launch({ ...terms, goal: 30n * ADA, reviewer: committee.reviewer });
+    await run(c.built, creator.address);
     expect(a.campaignId).not.toBe(b.campaignId);
     expect((await creator.tranche.getCampaign(a.campaignId)).datum.status.kind).toBe("fundraising");
 
@@ -174,6 +204,7 @@ type Actor = { wallet: MeshWallet; address: string; tranche: TrancheContract };
     await run(await bob.tranche.pledge(a.campaignId, 50n * ADA), bob.address);
     await run(await alice.tranche.pledge(b.campaignId, 30n * ADA), alice.address);
     await run(await bob.tranche.pledge(b.campaignId, 70n * ADA), bob.address);
+    await run(await alice.tranche.pledge(c.campaignId, 30n * ADA), alice.address);
 
     // A pledge order can be taken back until it is batched.
     await run(await alice.tranche.pledge(a.campaignId, 10n * ADA), alice.address);
@@ -190,6 +221,7 @@ type Actor = { wallet: MeshWallet; address: string; tranche: TrancheContract };
     expect(batchA.tx.length / 2).toBeLessThan(4_000);
     await run(batchA, bob.address);
     await run(await bob.tranche.batch(b.campaignId), bob.address);
+    await run(await bob.tranche.batch(c.campaignId), bob.address);
     expect(await alice.tranche.listPledges()).toHaveLength(0);
     expect(await alice.tranche.shareBalance(a.campaignId)).toBe(60n * ADA);
     expect(await bob.tranche.shareBalance(a.campaignId)).toBe(50n * ADA);
@@ -201,6 +233,7 @@ type Actor = { wallet: MeshWallet; address: string; tranche: TrancheContract };
     await waitUntil(provider, deadline + 2_000);
     await run(await bob.tranche.finalize(a.campaignId), bob.address);
     await run(await bob.tranche.finalize(b.campaignId), bob.address);
+    await run(await bob.tranche.finalize(c.campaignId), bob.address);
     expect((await creator.tranche.getCampaign(a.campaignId)).datum.status).toEqual({
       kind: "active",
       next: 0,
@@ -238,6 +271,32 @@ type Actor = { wallet: MeshWallet; address: string; tranche: TrancheContract };
     await run(await creator.tranche.close(a.campaignId), creator.address);
     expect(await creator.tranche.findCampaign(a.campaignId)).toBeUndefined();
 
+    // ------------------------------------------- C: committee decisions
+    // One member is not enough, and the reviewer's own key alone does not count.
+    await expect(committee.voteParts([m2Key])).rejects.toThrow(/needs 2 of its 3 members/);
+    await expect(reviewer.tranche.approve(c.campaignId)).rejects.toThrow(/committee/);
+    // Two members approve milestone 1; member 2 builds and pays.
+    await byCommittee(
+      member2.tranche.approve(c.campaignId, await committee.voteParts([m2Key, reviewerKey]), {
+        note: "Two of three committee members checked it.",
+      }),
+      [member2, reviewer],
+    );
+    expect((await creator.tranche.getCampaign(c.campaignId)).datum).toMatchObject({
+      released: 12n * ADA,
+      pool: 18n * ADA,
+      status: { kind: "active", next: 1 },
+    });
+    // A different pair rejects milestone 2 before its review date.
+    await byCommittee(member3.tranche.reject(c.campaignId, await committee.voteParts([m3Key, m2Key])), [member3, member2]);
+    expect((await creator.tranche.getCampaign(c.campaignId)).datum).toMatchObject({
+      released: 12n * ADA,
+      pool: 18n * ADA,
+      status: { kind: "failed" },
+    });
+    // Voting cost the committee's wallet nothing: it holds exactly what it did.
+    expect((await committee.walletUtxo()).output.amount).toEqual(walletBefore);
+
     // ------------------------------------------------- B: reject, refund
     await refused(alice.tranche.reject(b.campaignId), alice.address);
     await run(await reviewer.tranche.reject(b.campaignId), reviewer.address);
@@ -262,6 +321,11 @@ type Actor = { wallet: MeshWallet; address: string; tranche: TrancheContract };
     expect((await creator.tranche.getCampaign(b.campaignId)).datum).toMatchObject({ pool: 0n, shares: 0n });
 
     await run(await creator.tranche.close(b.campaignId), creator.address);
+
+    const aliceRefundC = await alice.tranche.refund(c.campaignId);
+    expect(aliceRefundC.payout).toBe(18n * ADA); // the sole backer takes the rest
+    await run(aliceRefundC.built, alice.address);
+    await run(await creator.tranche.close(c.campaignId), creator.address);
     expect(await creator.tranche.listCampaigns()).toHaveLength(0);
   }, 900_000);
 });

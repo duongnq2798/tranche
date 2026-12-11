@@ -440,3 +440,29 @@ export function assertLaunchTerms(
   }
   if (sum !== 10_000) throw new Error(`milestone shares must sum to 10000 bps (got ${sum})`);
 }
+
+// ------------------------------------------------------------ committees
+
+/** A review committee's members and threshold, as its Settings holds them. */
+export type CommitteeConfig = { members: string[]; threshold: number };
+
+/**
+ * Read a committee's `WalletConfig` from the inline datum of its Settings
+ * output (`SettingsDatum { current: WalletConfig { members, threshold }, .. }`).
+ * Undefined for any other datum.
+ */
+export function decodeCommitteeConfig(cbor: string): CommitteeConfig | undefined {
+  try {
+    const settings = constr(deserializeDatum<Json>(cbor), "a settings datum");
+    if (settings.index !== 0 || settings.fields.length !== 3) return undefined;
+    const config = constr(settings.fields[0], "a wallet config");
+    if (config.index !== 0 || config.fields.length !== 2) return undefined;
+    const members = list(config.fields[0], "members").map((m) => bytes(m, "a member"));
+    const threshold = Number(int(config.fields[1], "threshold"));
+    if (members.length === 0 || members.some((m) => !/^[0-9a-f]{56}$/.test(m))) return undefined;
+    if (threshold < 1 || threshold > members.length) return undefined;
+    return { members, threshold };
+  } catch {
+    return undefined;
+  }
+}

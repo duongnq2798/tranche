@@ -9,6 +9,7 @@ How the project stands against the five published criteria, with the gaps we kno
 - Each transition rebuilds the next datum and value exactly, rather than checking a few fields ([spec/tranche.md](../spec/tranche.md), "State machine").
 - Pledges are separate orders folded in by a permissionless batch, so backers in the same block never collide ([DESIGN.md](DESIGN.md), "Why batching").
 - The script is published once as a reference script that nobody can spend, so a cancel is 469 bytes instead of 9,358, and a batch of 8 pledges is 2.6 KB instead of 11.5 KB ([TESTING_REPORT.md](TESTING_REPORT.md), "With the reference script").
+- A reviewer can be a 2-of-3 (or any M-of-N) committee, set up from the launch form or the CLI with its members frozen. It ran on the devnet test and on preprod ([TESTING_REPORT.md](TESTING_REPORT.md), "On preprod: a committee reviews").
 - One TypeScript library builds every transaction. The CLI, the devnet test and the web app all use it (`off-chain/src/tranche.ts`).
 - The web app keeps the provider key on the server and gives the browser an allowlisted chain proxy (`frontend/src/app/api/chain/route.ts`).
 
@@ -21,7 +22,7 @@ How the project stands against the five published criteria, with the gaps we kno
 - Milestone escrow where the rules, not a person, hold the money. Backers' refunds are pro rata and need nobody's permission.
 - A missing reviewer cannot trap funds: after a milestone's deadline anyone can fail it, and refunds open.
 - Released money streams through library vesting, so a payout is visible as it happens rather than as one transfer.
-- Campaign text and reviewer notes live in transaction metadata, so the app needs no server or database, and every reviewer builds a public record of decisions.
+- Campaign text and reviewer notes live in transaction metadata, so the app needs no server or database. Every project page shows its reviewer's record, read from the chain: projects taken on, parts approved and rejected, reviews missed, closed projects included.
 
 **Gaps**
 - The reviewer is trusted to judge honestly. Committees and a public record reduce the risk; they do not remove it.
@@ -60,4 +61,4 @@ How the project stands against the five published criteria, with the gaps we kno
   - **smart wallet** as an M-of-N reviewer, accepted only on its signature-checking path.
 
 **Gaps**
-- The committee (smart-wallet reviewer) path is covered by Aiken tests but not by the devnet end-to-end test.
+- Committee members sign with the CLI, passing a file; the web app does not yet pass a half-signed transaction between them.

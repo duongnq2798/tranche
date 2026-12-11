@@ -95,7 +95,7 @@ describe("phases and money", () => {
     const reviewer = { kind: "key" as const, hash: "aa" };
     expect(selfReviewed({ creatorKey: "aa", reviewer })).toBe(true);
     expect(selfReviewed({ creatorKey: "bb", reviewer })).toBe(false);
-    expect(selfReviewed({ creatorKey: "aa", reviewer: { kind: "committee", policy: "aa" } })).toBe(false);
+    expect(selfReviewed({ creatorKey: "aa", reviewer: { kind: "committee", policy: "aa", tokenName: "636f6d6d6974746565" } })).toBe(false);
   });
 
   it("says how long a payout streams, in a unit a person reads", () => {

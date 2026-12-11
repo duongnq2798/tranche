@@ -1,0 +1,19 @@
+{
+  "settingsSeed": {
+    "txHash": "1b8248174becb58eab18e8b553bda3219dfbc1c06f8288f7dc4ae82722d78e1f",
+    "outputIndex": 1
+  },
+  "walletSeed": {
+    "txHash": "5e6f0844f0417df83081ba3f43fed5a85516194d6d212e6595dff29de699fe64",
+    "outputIndex": 0
+  },
+  "adminKeyHash": "53770edd23274178779335dd150ae9e956524b0fcd0dc969fa1c5f1d",
+  "frozen": true,
+  "applyDelay": 86400000,
+  "members": [
+    "53770edd23274178779335dd150ae9e956524b0fcd0dc969fa1c5f1d",
+    "09dedc79f37f847aff1b162d18e4674838e770c6c6be7a0ad90eddf6",
+    "a30ff229933d5c3476f5348f12cc5a21ff58054cecafac44dd13a086"
+  ],
+  "threshold": 2
+}

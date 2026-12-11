@@ -63,7 +63,7 @@ The spec lists ten invariants, each with the tests that cover it. The most impor
 
 These are part of the design and stated in the spec:
 
-- **The reviewer is trusted to judge honestly.** A reviewer can approve bad work. Backers choose a campaign partly by its reviewer, and a committee (M-of-N smart wallet) lowers the risk of a single bad key.
+- **The reviewer is trusted to judge honestly.** A reviewer can approve bad work. Backers choose a campaign partly by its reviewer, and a committee (M-of-N smart wallet) lowers the risk of a single bad key. Committees set up by Tranche are frozen: nobody can change their members. The key that set one up can close it, which only stops its decisions; the campaign then fails at its next review date and refunds.
 - **A creator can name themselves reviewer.** That campaign only protects against a missed goal. The CLI warns, and the app says so on the project page.
 - **Released money is the creator's.** There is no claw-back of a tranche once approved.
 - **Refunds are serialized,** one per block per campaign.

@@ -6,6 +6,7 @@
 // Node-only helpers (building a wallet from environment variables, persisting
 // the Settings deployment) live behind the "tranche-off-chain/node" subpath so
 // they never reach a browser bundle.
+export * from "./committee.js";
 export * from "./contract.js";
 export * from "./datum.js";
 export * from "./metadata.js";
