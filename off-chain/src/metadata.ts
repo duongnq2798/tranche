@@ -37,7 +37,16 @@ export type CampaignContent = {
   link?: string;
   /** One short name per milestone, in order. */
   milestones?: string[];
+  /**
+   * Which of the app's own cover pictures to show, by name ("solar"). Never a
+   * URL: the app draws its covers itself, so a project page loads nothing
+   * from anywhere else.
+   */
+  cover?: string;
 };
+
+/** A cover name: lowercase letters, digits and dashes, at most 24 characters. */
+export const COVER_NAME = /^[a-z0-9-]{1,24}$/;
 
 /** What a reviewer writes with a decision. */
 export type DecisionNote = {
@@ -105,6 +114,10 @@ export function campaignContentToMetadata(c: CampaignContent): MetaEntry {
   put(entry, "reviewer", c.reviewerName);
   put(entry, "link", c.link);
   if (c.milestones?.length) entry.milestones = c.milestones.map((m) => chunkText(m.trim()));
+  if (c.cover !== undefined) {
+    if (!COVER_NAME.test(c.cover)) throw new Error("A cover is a short lowercase name, such as \"solar\"");
+    entry.cover = c.cover;
+  }
   return entry;
 }
 
@@ -144,6 +157,7 @@ export function campaignContentFromMetadata(value: unknown): CampaignContent | u
     reviewerName: read(o, "reviewer", CONTENT_LIMITS.reviewerName),
     link: read(o, "link", CONTENT_LIMITS.link),
     milestones,
+    cover: typeof o.cover === "string" && COVER_NAME.test(o.cover) ? o.cover : undefined,
   };
 }
 

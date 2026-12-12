@@ -5,7 +5,7 @@ import { CampaignCard } from "@/components/CampaignCard";
 import { ChainProblem } from "@/components/ChainProblem";
 import { Landscape } from "@/components/bits";
 import { phaseOf } from "@/lib/view";
-import { readCampaigns } from "@/server/campaigns";
+import { readCampaigns, teamKey } from "@/server/campaigns";
 import { network } from "@/server/provider";
 
 export const metadata: Metadata = { title: "Explore projects" };
@@ -15,6 +15,7 @@ export default async function Explore() {
   const result = await readCampaigns();
   const now = Date.now();
   const net = network();
+  const team = teamKey();
   const open = result.ok ? result.campaigns.filter((c) => phaseOf(c, now) === "collecting") : [];
   const rest = result.ok ? result.campaigns.filter((c) => phaseOf(c, now) !== "collecting") : [];
   return (
@@ -53,7 +54,7 @@ export default async function Explore() {
                 ) : (
                   <div className="grid-cards">
                     {open.map((c) => (
-                      <CampaignCard key={c.id} c={c} now={now} />
+                      <CampaignCard key={c.id} c={c} now={now} example={c.creatorKey === team} />
                     ))}
                   </div>
                 )}
@@ -65,7 +66,7 @@ export default async function Explore() {
                   </h2>
                   <div className="grid-cards">
                     {rest.map((c) => (
-                      <CampaignCard key={c.id} c={c} now={now} />
+                      <CampaignCard key={c.id} c={c} now={now} example={c.creatorKey === team} />
                     ))}
                   </div>
                 </section>

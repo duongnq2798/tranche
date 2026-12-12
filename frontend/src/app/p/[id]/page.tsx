@@ -5,9 +5,11 @@ import { DEFAULT_PARAMS, DEFAULT_PLEDGE_DEPOSIT } from "tranche-off-chain";
 import { ProjectActions } from "@/components/actions/ProjectActions";
 import { ChainProblem } from "@/components/ChainProblem";
 import { PhaseTag, TrancheBar, Untrusted } from "@/components/bits";
+import { Cover } from "@/components/Cover";
 import { explorerAddress, explorerTx } from "@/lib/config";
+import { coverFor } from "@/lib/covers";
 import { ada, approvedCount, dateOf, durationOf, milestoneName, percentRaised, phaseOf, relTime, segmentsOf, selfReviewed, titleOf } from "@/lib/view";
-import { lastDecision, readCampaign } from "@/server/campaigns";
+import { lastDecision, readCampaign, teamKey } from "@/server/campaigns";
 import { committeeConfig, reviewerRecord } from "@/server/history";
 import { network } from "@/server/provider";
 
@@ -67,18 +69,27 @@ export default async function Project({ params }: Props) {
   return (
     <main>
       <header className="app-head">
-        <div className="wrap">
-          <div style={{ marginBottom: 14 }}>
-            <PhaseTag phase={phase} c={c} />
+        <div className="wrap p-hero">
+          <div>
+            <div className="p-tags" style={{ marginBottom: 14 }}>
+              <PhaseTag phase={phase} c={c} />
+              {c.creatorKey === teamKey() && <span className="state">Example</span>}
+            </div>
+            <h1 className="serif">
+              <Untrusted text={titleOf(c)} />
+            </h1>
+            {content?.summary && (
+              <p>
+                <Untrusted text={content.summary} />
+              </p>
+            )}
+            {c.creatorKey === teamKey() && (
+              <p className="p-example">An example project launched by the Tranche team on {net}. Back it with test ADA only.</p>
+            )}
           </div>
-          <h1 className="serif">
-            <Untrusted text={titleOf(c)} />
-          </h1>
-          {content?.summary && (
-            <p>
-              <Untrusted text={content.summary} />
-            </p>
-          )}
+          <div className="p-hero-cover">
+            <Cover name={coverFor(c)} />
+          </div>
         </div>
       </header>
       <div className="app-main">

@@ -31,6 +31,14 @@ export type Deployment = {
 
 let deploymentCache: Deployment | null | undefined;
 
+/**
+ * The key of the wallet that set up this deployment. Projects it launched are
+ * the Tranche team's own examples, and are labelled as such.
+ */
+export function teamKey(): string | null {
+  return settingsDeployment()?.authKeyHash ?? null;
+}
+
 /** The deployed Settings ref and the Tranche address bound to it, or null. */
 export function deployment(): Deployment | null {
   if (deploymentCache !== undefined) return deploymentCache;

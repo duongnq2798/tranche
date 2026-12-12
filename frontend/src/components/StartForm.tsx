@@ -9,11 +9,13 @@ import type { Reviewer } from "tranche-off-chain";
 import { TxStatus } from "@/components/bits";
 import { useTx } from "@/lib/client/tx";
 import { useWallet } from "@/lib/client/wallet";
+import { COVERS, type CoverName } from "@/lib/covers";
 import { checkDraft, type Draft, endOfDay, MAX_MEMBERS } from "@/lib/terms";
 import { ada, type CampaignView, dateOf, parseAda } from "@/lib/view";
 
 import { ConnectInline } from "./actions/Connect";
 import { TrancheBar } from "./bits";
+import { Cover } from "./Cover";
 
 type Limits = { title: number; summary: number; story: number; risks: number; reviewerName: number; link: number; milestone: number };
 
@@ -46,6 +48,7 @@ export function StartForm({ limits, reserve, feeBps }: { limits: Limits; reserve
   const w = useWallet();
   const [d, setD] = useState<Draft>(initial);
   const [tried, setTried] = useState(false);
+  const [cover, setCover] = useState<CoverName>("trail");
   const [launched, setLaunched] = useState<string | null>(null);
   /** Which of the launch's transactions is in flight, when a committee needs its own first. */
   const [stage, setStage] = useState<"committee" | "project" | null>(null);
@@ -73,7 +76,7 @@ export function StartForm({ limits, reserve, feeBps }: { limits: Limits; reserve
     feeBps,
     milestones: d.milestones.map((m) => ({ bps: Math.max(1, Math.round(Number(m.percent) * 100) || 1), deadline: endOfDay(m.date) || 0 })),
     status: { kind: "fundraising" },
-    content: { title: d.title, summary: d.summary, milestones: d.milestones.map((m) => m.name) },
+    content: { title: d.title, summary: d.summary, milestones: d.milestones.map((m) => m.name), cover },
     utxo: { txHash: "", outputIndex: 0 },
     launchTx: null,
     pending: { count: 0, lovelace: "0" },
@@ -135,6 +138,7 @@ export function StartForm({ limits, reserve, feeBps }: { limits: Limits; reserve
           link: d.link || undefined,
           reviewerName: d.reviewerName || undefined,
           milestones: terms.milestones.map((m) => m.name),
+          cover,
         },
       });
       setLaunched(campaignId);
@@ -172,6 +176,19 @@ export function StartForm({ limits, reserve, feeBps }: { limits: Limits; reserve
           {field("story", "The full story (optional)", undefined, true)}
           {field("risks", "What could go wrong (optional)", "Backers trust plans that name their risks.", true)}
           {field("link", "A link to more (optional)", "Shown as plain text, never as a clickable link.")}
+          <fieldset className="field cover-pick">
+            <legend>Cover picture</legend>
+            <div>
+              {(Object.keys(COVERS) as CoverName[]).map((name) => (
+                <label key={name} className={cover === name ? "on" : undefined}>
+                  <input type="radio" name="cover" value={name} checked={cover === name} onChange={() => setCover(name)} />
+                  <Cover name={name} />
+                  <span>{COVERS[name]}</span>
+                </label>
+              ))}
+            </div>
+            <small>Drawn by Tranche, so your page loads no image from anywhere else.</small>
+          </fieldset>
         </section>
 
         <section className="card-w" style={{ marginTop: 20 }}>
@@ -350,6 +367,9 @@ export function StartForm({ limits, reserve, feeBps }: { limits: Limits; reserve
 
       <aside>
         <div className="card-w">
+          <div className="p-cover" style={{ margin: "-20px -20px 16px", borderRadius: "18px 18px 0 0", overflow: "hidden" }}>
+            <Cover name={cover} />
+          </div>
           <div className="kicker">Preview</div>
           <h3 className="p-title" style={{ fontSize: 26 }}>
             <bdi>{d.title || "Your project"}</bdi>

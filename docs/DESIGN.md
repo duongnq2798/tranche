@@ -65,7 +65,7 @@ The same library runs in three places, so there is one source of truth for trans
 - the devnet end-to-end test;
 - the browser, where the web app imports it lazily when a wallet acts.
 
-Campaign text (title, summary, milestone names, reviewer name) is written to the launch transaction's metadata under label 8754. Reviewer notes go in the approve and reject transactions. The chain keeps only money terms in the datum, and the text costs no server and no database. Text is split into 64-byte pieces (a ledger rule), and the reader strips control and bidirectional characters, because anyone can write metadata.
+Campaign text (title, summary, milestone names, reviewer name) is written to the launch transaction's metadata under label 8754. Reviewer notes go in the approve and reject transactions. The chain keeps only money terms in the datum, and the text costs no server and no database. Text is split into 64-byte pieces (a ledger rule), and the reader strips control and bidirectional characters, because anyone can write metadata. A project's cover picture is named, not linked: metadata carries a short name such as `solar`, and the app draws its own covers, so a project page never loads an image from an address someone else chose.
 
 ### Web app
 

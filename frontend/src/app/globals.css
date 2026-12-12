@@ -366,6 +366,22 @@ a.sr-only:focus { position: fixed; left: 12px; top: 12px; width: auto; height: a
 .grid-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
 .p-card { display: block; background: var(--white); border-radius: 18px; padding: 20px; box-shadow: 0 0 0 1px rgba(40,30,21,.06), 0 8px 24px -14px rgba(40,30,21,.2); transition: transform var(--base) var(--out), box-shadow var(--base); }
 .p-card:hover { transform: translateY(-2px); box-shadow: 0 0 0 1px rgba(40,30,21,.1), 0 16px 34px -16px rgba(40,30,21,.3); }
+.p-card { overflow: hidden; }
+.p-cover { margin: -20px -20px 16px; aspect-ratio: 16 / 9; background: var(--cream-2); }
+.p-cover svg, .p-hero-cover svg { display: block; width: 100%; height: 100%; }
+.p-tags { display: flex; flex-wrap: wrap; gap: 8px; }
+.p-hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 48px; align-items: center; }
+.p-hero-cover { aspect-ratio: 16 / 10; border-radius: 22px; overflow: hidden; box-shadow: 0 0 0 1px var(--hair-dark), 0 30px 70px -30px rgba(0,0,0,.6); }
+.p-example { margin-top: 14px !important; font-size: 14px; color: var(--on-dark-2); }
+@media (max-width: 900px) { .p-hero { grid-template-columns: minmax(0, 1fr); gap: 28px; } .p-hero-cover { order: -1; aspect-ratio: 16 / 8; } }
+.cover-pick { border: 0; padding: 0; margin: 4px 0 0; min-width: 0; }
+.cover-pick legend { font-size: 14px; font-weight: 500; margin-bottom: 8px; padding: 0; }
+.cover-pick > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; }
+.cover-pick label { position: relative; display: grid; gap: 6px; padding: 6px; border-radius: 12px; cursor: pointer; box-shadow: inset 0 0 0 1px var(--hair); font-size: 12.5px; color: var(--ink-2); }
+.cover-pick label svg { display: block; width: 100%; aspect-ratio: 16 / 9; height: auto; border-radius: 8px; }
+.cover-pick label.on { box-shadow: inset 0 0 0 2px var(--ink); color: var(--ink); }
+.cover-pick input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.cover-pick label:has(input:focus-visible) { outline: 2px solid var(--copper); outline-offset: 2px; }
 .p-card h2, .p-card h3 { font: 400 24px/1.15 var(--serif); letter-spacing: -.02em; margin: 6px 0 6px; }
 .p-card p { margin: 0 0 16px; color: var(--ink-2); font-size: 14.5px; }
 .p-card .meta { display: flex; justify-content: space-between; margin-top: 12px; font-size: 13px; color: var(--ink-2); }

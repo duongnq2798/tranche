@@ -2,9 +2,12 @@ import Link from "next/link";
 
 import { type CampaignView, ada, percentRaised, phaseOf, relTime, titleOf } from "@/lib/view";
 
-import { PhaseTag, TrancheBar, Untrusted } from "./bits";
+import { coverFor } from "@/lib/covers";
 
-export function CampaignCard({ c, now }: { c: CampaignView; now: number }) {
+import { PhaseTag, TrancheBar, Untrusted } from "./bits";
+import { Cover } from "./Cover";
+
+export function CampaignCard({ c, now, example = false }: { c: CampaignView; now: number; example?: boolean }) {
   const phase = phaseOf(c, now);
   const when =
     phase === "collecting"
@@ -14,7 +17,13 @@ export function CampaignCard({ c, now }: { c: CampaignView; now: number }) {
         : null;
   return (
     <Link className="p-card" href={`/p/${c.id}`}>
-      <PhaseTag phase={phase} c={c} />
+      <div className="p-cover">
+        <Cover name={coverFor(c)} />
+      </div>
+      <div className="p-tags">
+        <PhaseTag phase={phase} c={c} />
+        {example && <span className="state">Example</span>}
+      </div>
       <h2>
         <Untrusted text={titleOf(c)} />
       </h2>

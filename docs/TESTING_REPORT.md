@@ -7,9 +7,9 @@ Three layers of tests, plus runs on preprod. Everything below can be re-run: the
 | Layer | What | Result |
 |---|---|---|
 | Validator (Aiken) | 97 tests: 92 one per rule, most building a transaction that breaks exactly that rule, and 5 property tests that run the validator on transactions built from random amounts (100 cases each per run) | 97 passed |
-| Off-chain library | 53 unit tests (CBOR round trips, money math, metadata, Settings, committees, checking a committee vote on real preprod transactions, which orders a batch can take, the keeper's plan, share balances a wallet has not caught up with) | 53 passed |
+| Off-chain library | 54 unit tests (CBOR round trips, money math, metadata and its cover names, Settings, committees, checking a committee vote on real preprod transactions, which orders a batch can take, the keeper's plan, share balances a wallet has not caught up with) | 54 passed |
 | End to end on a devnet | 1 test: three full campaigns on a Yaci devnet with seven wallets, one reviewed by a 2-of-3 committee; the keeper finalizes all three | passed in 402 s |
-| Web app | 32 tests: the money math, the launch-form rules (committees and date limits included), whose note a decision is, reviewer records (approved, rejected, missed, self-review), display helpers, wallet names, the chain proxy allowlist, the facts and links on the home page | 32 passed |
+| Web app | 36 tests: the money math, the launch-form rules (committees and date limits included), whose note a decision is, reviewer records (approved, rejected, missed, self-review), which cover a project shows, display helpers, wallet names, the chain proxy allowlist, the facts and links on the home page | 36 passed |
 | Preprod lifecycle | Two campaigns, four wallets, every action, real ledger | 20 transactions confirmed; balances as expected |
 | Preprod, through the web app's chain proxy | Pledge, cancel, 8 pledges, one batch of 8 | 11 transactions confirmed; found and fixed one proxy bug |
 | Preprod, with the reference script | The same run, reading the script instead of carrying it | 11 transactions confirmed; Tranche transactions 4–20 times smaller |

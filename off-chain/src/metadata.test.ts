@@ -33,9 +33,19 @@ describe("campaign metadata", () => {
       story: "A".repeat(500),
       reviewerName: "Village Energy Fund",
       milestones: ["Panels bought", "10 schools lit", "All 40 lit"],
+      cover: "solar",
     };
     const read = campaignContentFromMetadata(campaignContentToMetadata(content));
     expect(read).toMatchObject(content);
+  });
+
+  it("keeps a cover only when it is a short lowercase name", () => {
+    const base = { kind: "campaign", title: "t" };
+    expect(campaignContentFromMetadata({ ...base, cover: "rain-garden" })?.cover).toBe("rain-garden");
+    expect(campaignContentFromMetadata({ ...base, cover: "https://tracker.example/pixel.png" })?.cover).toBeUndefined();
+    expect(campaignContentFromMetadata({ ...base, cover: "Solar" })?.cover).toBeUndefined();
+    expect(campaignContentFromMetadata({ ...base, cover: "a".repeat(25) })?.cover).toBeUndefined();
+    expect(campaignContentFromMetadata(base)?.cover).toBeUndefined();
   });
 
   it("refuses a campaign without a title", () => {
