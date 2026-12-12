@@ -8,8 +8,13 @@ import { Nav } from "@/components/Nav";
 import { WalletProvider } from "@/lib/client/wallet";
 import { publicConfig } from "@/server/public-config";
 
+const SITE = process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE),
   title: { default: "Tranche · Back the work, not the promise", template: "%s · Tranche" },
+  openGraph: { siteName: "Tranche", type: "website" },
+  twitter: { card: "summary_large_image" },
   description:
     "Crowdfunding on Cardano where your pledge is paid out one milestone at a time, after an independent review. If a milestone fails, you take back what was not paid.",
 };

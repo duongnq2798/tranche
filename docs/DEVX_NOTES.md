@@ -59,7 +59,7 @@ These notes describe what it was like to build Tranche on the official tools, fr
 - **Suggestion:** add a `--network` flag, and read the network from `.env` everywhere.
 
 **4. The Demeter URL uses the old domain.**
-- **What happened:** the scaffold's `off-chain/src/node.ts` builds `…blockfrost-m1.demeter.run`. The Demeter console now issues `…blockfrost-m1.dmtr.host` endpoints, and those worked for us. We did not test whether the old domain still answers.
+- **What happened:** the scaffold's `off-chain/src/node.ts` builds `…blockfrost-m1.demeter.run`. The Demeter console now issues `…blockfrost-m1.dmtr.host` endpoints, and those worked for us. On 12 December 2026 the old domain still answered too, so this is a naming mismatch for now, not a break.
 - **Workaround:** we use `dmtr.host` in `off-chain/src/node.ts` and `frontend/src/server/provider.ts`.
 - **Suggestion:** update the template. Accepting a full URL as well as a key would also help, and Blockfrost's shutdown makes this more urgent.
 
