@@ -119,22 +119,22 @@ The **Follow** mint redeemer authorizes share mints and burns and NFT burns only
 
 ## Invariants
 
-Each invariant names the tests that cover it.
+Each invariant names the tests that cover it. Tests named `prop_…` are property tests: they run the validator on transactions built from random amounts, 100 cases per property on every `aiken check`.
 
 1. **Value conservation.** Campaign lovelace = `reserve + pool`, and `pool = raised − released − refunded`. Every transition fixes the continuing value exactly.
-   Tests: `batch_fails_when_campaign_is_underfunded`, `approve_fails_releasing_too_much`, `refund_fails_paying_more_than_share`.
+   Tests: `batch_fails_when_campaign_is_underfunded`, `approve_fails_releasing_too_much`, `refund_fails_paying_more_than_share`, `prop_milestones_release_exactly_what_was_raised` (releasing every milestone pays out exactly what was raised, and keeping back 1 lovelace less is refused).
 2. **Shares match pledged lovelace.** Shares are minted 1:1 for pledged lovelace, only by Batch, and burned only by Refund, so supply equals `shares`.
-   Tests: `batch_fails_when_extra_shares_are_minted`, `refund_fails_without_burning`, `launch_fails_minting_shares_too`.
+   Tests: `batch_fails_when_extra_shares_are_minted`, `refund_fails_without_burning`, `launch_fails_minting_shares_too`, `prop_batch_mints_one_share_per_pledged_lovelace`.
 3. **Every release is authorized and bounded.** No tranche leaves without reviewer authorization before the milestone deadline, and each tranche is at most its milestone's share.
    Tests: `approve_fails_without_reviewer`, `approve_fails_after_milestone_deadline`, `committee_approve_fails_via_deposit_path`.
 4. **Releases go to the creator through library vesting.** The beneficiary is the creator, the stream starts within an hour of the approval (it cannot be backdated), and the fee goes to the campaign's `fee_address`.
    Tests: `approve_fails_with_wrong_beneficiary`, `approve_fails_paying_tranche_to_someone_else`, `approve_fails_with_backdated_stream`, `approve_fails_with_a_window_reaching_into_the_past`, `approve_fails_without_fee`.
 5. **Refunds are pro rata.** The last refund sweeps the remainder, so rounding never strands lovelace.
-   Tests: `refund_after_partial_release_is_pro_rata`, `refund_last_holder_sweeps_pool`, `approve_last_milestone_completes_with_exact_remainder`.
+   Tests: `refund_after_partial_release_is_pro_rata`, `refund_last_holder_sweeps_pool`, `approve_last_milestone_completes_with_exact_remainder`, `prop_refund_pays_exactly_the_pro_rata_share`, `prop_refunds_drain_the_pool_exactly_and_fairly` (any number of backers, in any order, empty the pool exactly, and each gets at least their share rounded down).
 6. **Terms are immutable.** Every continuation datum is rebuilt from the old datum, and only the state fields change.
 7. **Settings can never lock or reprice funds.** Only Launch and Batch read Settings. Approve, Cancel, Finalize, Reject, Refund and Close do not read it at all (`approve_ignores_later_settings_changes`).
 8. **No double satisfaction.** One campaign input per transaction (`two_campaigns_in_one_tx_fail`). Backer outputs are distinct (`batch_fails_when_two_orders_share_an_output`). `vest_out`, `fee_out` and `out` are pairwise distinct.
-9. **Fee cap.** A campaign's fee is at most 5% even if Settings is misconfigured (`launch_fails_when_settings_fee_exceeds_cap`), and it is fixed for the campaign's life.
+9. **Fee cap.** A campaign's fee is at most 5% even if Settings is misconfigured (`launch_fails_when_settings_fee_exceeds_cap`, `prop_launch_respects_the_fee_cap`), and it is fixed for the campaign's life.
 10. **Only the creator launches under their name** (`launch_fails_without_creator_signature`, `launch_fails_when_creator_address_is_someone_else`).
 
 ## Trust assumptions and known limitations

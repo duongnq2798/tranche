@@ -8,7 +8,7 @@ These notes describe what it was like to build Tranche on the official tools, fr
 |---|---|---|
 | cardano-init | 0.6.1, with `--contracts-library --devnet yaci` | The scaffold: the first commit, `ff59f1c` |
 | ContractsLibrary | Aiken `v0.2.0`, `@contracts-library/meshjs` 0.2.0 | Settings, linear vesting, smart wallet |
-| Aiken | 1.1.24 | The Tranche validator, with 92 tests |
+| Aiken | 1.1.24 | The Tranche validator, with 97 tests |
 | MeshJS | 2.0.1 | Every transaction, in the CLI, the tests and the browser |
 | Yaci DevKit | 0.12 | The local devnet for the end-to-end test |
 | Providers | Demeter (Blockfrost-compatible), Koios | Preprod reads, evaluation and submission |
@@ -24,7 +24,7 @@ These notes describe what it was like to build Tranche on the official tools, fr
 
    The parts from `@contracts-library/meshjs` fed straight into Mesh's `TxBuilder`. Moving the Aiken library from v0.1.0 to v0.2.0 compiled with no changes.
 3. **`CARDANO_INIT_REQUIRE_DEVNET=1`.** With it set, a skipped devnet fails the run. A fresh clone's `just test` then runs every layer, including a full campaign on the devnet.
-4. **Aiken.** 92 tests, many of them "must fail" cases. Traces let us confirm that each attack was stopped by the check we meant. Budgets were comfortable: a batch of 8 pledges uses 17.7% of the memory limit and 11.4% of the CPU limit.
+4. **Aiken.** 97 tests, five of them property tests with `aiken-lang/fuzz` v3, many of them "must fail" cases. Traces let us confirm that each attack was stopped by the check we meant. Budgets were comfortable: a batch of 8 pledges uses 17.7% of the memory limit and 11.4% of the CPU limit.
 5. **MeshJS in three places.**
    - The same transaction code runs in Node, in the CLI and in the browser.
    - Our parameterised script hashes matched the library's.

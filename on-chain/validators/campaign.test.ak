@@ -2,6 +2,8 @@
 //// adversarial cases that must be rejected (`fail` tests). Fixtures build
 //// whole transactions the way the off-chain builders do.
 
+use aiken/collection/list
+use aiken/fuzz
 use aiken/interval
 use aiken/primitive/bytearray
 use cardano/address.{Address, Script, VerificationKey}
@@ -1456,4 +1458,297 @@ test status_constructors_are_distinct() {
 
 test script_credential_is_policy() {
   script_address().payment_credential == Script(policy)
+}
+
+// ------------------------------------------------------- property tests
+//
+// Each property drives the real validator with transactions built from
+// random inputs (aiken-lang/fuzz; `aiken check` runs 100 cases per property
+// by default, `--max-success` raises it). Where a property also shows that a
+// greedy variant is refused, it picks a variant the validator answers with
+// False, so one run checks both sides.
+
+/// Refund transaction against any campaign state: burn `burn` shares, take
+/// `payout` lovelace from the pool.
+fn refund_against(before: CampaignDatum, burn: Int, payout: Int) -> Transaction {
+  Transaction {
+    ..placeholder,
+    inputs: [campaign_input(before)],
+    outputs: [
+      campaign_output(
+        CampaignDatum {
+          ..before,
+          pool: before.pool - payout,
+          shares: before.shares - burn,
+        },
+      ),
+    ],
+    mint: from_asset(policy, shares(), -burn),
+  }
+}
+
+/// A failed campaign: `outstanding` shares against a `pool` of at most that
+/// much (approved tranches have already left).
+fn failed_with(outstanding: Int, pool: Int) -> CampaignDatum {
+  CampaignDatum {
+    ..funded(outstanding, Failed),
+    released: outstanding - pool,
+    pool,
+  }
+}
+
+/// What a refund of `burn` out of `outstanding` shares pays from `pool`.
+fn pro_rata(pool: Int, outstanding: Int, burn: Int) -> Int {
+  if burn == outstanding {
+    pool
+  } else {
+    pool * burn / outstanding
+  }
+}
+
+fn refund_case() -> Fuzzer<(Int, Int, Int)> {
+  fuzz.and_then(
+    fuzz.int_between(1, 10_000 * ada),
+    fn(outstanding) {
+      fuzz.and_then(
+        fuzz.int_between(0, outstanding),
+        fn(pool) {
+          fuzz.map(
+            fuzz.int_between(1, outstanding),
+            fn(burn) { (outstanding, pool, burn) },
+          )
+        },
+      )
+    },
+  )
+}
+
+test prop_refund_pays_exactly_the_pro_rata_share(case via refund_case()) {
+  let (outstanding, pool, burn) = case
+  let before = failed_with(outstanding, pool)
+  let payout = pro_rata(pool, outstanding, burn)
+  and {
+    run_spend(before, Refund { out: 0 }, refund_against(before, burn, payout)),
+    !run_spend(
+      before,
+      Refund { out: 0 },
+      refund_against(before, burn, payout + 1),
+    ),
+    // Never more than the backer's proportion, unless they are the last.
+    burn == outstanding || payout * outstanding <= pool * burn,
+  }
+}
+
+/// Refund `burns` one after another, each through the validator. False as
+/// soon as a step is refused or a backer is paid less than their share of the
+/// starting pool, rounded down.
+fn refund_all(
+  before: CampaignDatum,
+  burns: List<Int>,
+  pool0: Int,
+  shares0: Int,
+) -> Bool {
+  when burns is {
+    [] -> before.pool == 0 && before.shares == 0
+    [burn, ..rest] -> {
+      let payout = pro_rata(before.pool, before.shares, burn)
+      let tx = refund_against(before, burn, payout)
+      and {
+        run_spend(before, Refund { out: 0 }, tx),
+        payout >= pool0 * burn / shares0,
+        refund_all(
+          CampaignDatum {
+            ..before,
+            pool: before.pool - payout,
+            shares: before.shares - burn,
+          },
+          rest,
+          pool0,
+          shares0,
+        ),
+      }
+    }
+  }
+}
+
+fn refund_queue() -> Fuzzer<(List<Int>, Int)> {
+  fuzz.and_then(
+    fuzz.list_between(fuzz.int_between(1, 1_000 * ada), 1, 8),
+    fn(burns) {
+      let total = list.foldl(burns, 0, fn(b, acc) { acc + b })
+      fuzz.map(fuzz.int_between(0, total), fn(pool) { (burns, pool) })
+    },
+  )
+}
+
+test prop_refunds_drain_the_pool_exactly_and_fairly(case via refund_queue()) {
+  let (burns, pool) = case
+  let outstanding = list.foldl(burns, 0, fn(b, acc) { acc + b })
+  refund_all(failed_with(outstanding, pool), burns, pool, outstanding)
+}
+
+/// Milestones from random weights: shares in basis points that sum to
+/// exactly 100%, deadlines a step apart after the fundraising deadline.
+fn milestones_from(weights: List<Int>) -> List<Milestone> {
+  let total = list.foldl(weights, 0, fn(w, acc) { acc + w })
+  let count = list.length(weights)
+  let head =
+    list.foldl(
+      list.take(weights, count - 1),
+      0,
+      fn(w, acc) { acc + w * 10_000 / total },
+    )
+  list.indexed_map(
+    weights,
+    fn(i, w) {
+      let bps =
+        if i == count - 1 {
+          10_000 - head
+        } else {
+          w * 10_000 / total
+        }
+      Milestone { bps, deadline: deadline + ( i + 1 ) * 1_000_000 }
+    },
+  )
+}
+
+/// Approve every milestone in turn through the validator. Each step must be
+/// accepted as built, and refused if the campaign keeps back 1 lovelace less
+/// than it should. Returns whether every step behaved, the fees paid, and the
+/// final state.
+fn approve_all(before: CampaignDatum, fees: Int) -> (Bool, Int, CampaignDatum) {
+  when before.status is {
+    Active { next } -> {
+      expect Some(milestone) = list.at(before.milestones, next)
+      let cumulative =
+        before.raised * logic.cumulative_bps(before.milestones, next) / 10_000
+      let tranche = cumulative - before.released
+      let fee = tranche * before.fee_bps / 10_000
+      let start = milestone.deadline - 500_000
+      let last = next + 1 == list.length(before.milestones)
+      let after =
+        CampaignDatum {
+          ..before,
+          released: cumulative,
+          pool: before.pool - tranche,
+          status: if last {
+            Completed
+          } else {
+            Active { next: next + 1 }
+          },
+        }
+      let tx_with =
+        fn(kept: CampaignDatum) {
+          Transaction {
+            ..placeholder,
+            inputs: [campaign_input(before)],
+            outputs: [
+              campaign_output(kept),
+              vesting_output(tranche - fee, start),
+              plain_output(key_address(fee_key), fee),
+            ],
+            extra_signatories: [reviewer_key],
+            validity_range: interval.between(start, start + 1_000),
+          }
+        }
+      let redeemer = Approve { out: 0, vest_out: 1, fee_out: 2, start }
+      let ok = run_spend(before, redeemer, tx_with(after))
+      let greedy =
+        run_spend(
+          before,
+          redeemer,
+          tx_with(CampaignDatum { ..after, pool: after.pool - 1 }),
+        )
+      if ok && !greedy {
+        approve_all(after, fees + fee)
+      } else {
+        (False, fees, before)
+      }
+    }
+    _ -> (True, fees, before)
+  }
+}
+
+fn release_case() -> Fuzzer<(Int, List<Int>, Int)> {
+  fuzz.tuple3(
+    fuzz.int_between(100 * ada, 100_000 * ada),
+    fuzz.list_between(fuzz.int_between(1, 10), 1, 5),
+    fuzz.int_between(0, logic.max_fee_bps),
+  )
+}
+
+test prop_milestones_release_exactly_what_was_raised(case via release_case()) {
+  let (raised, weights, fee_bps) = case
+  let start =
+    CampaignDatum {
+      ..funded(raised, Active { next: 0 }),
+      milestones: milestones_from(weights),
+      fee_bps,
+    }
+  let (accepted, fees, end) = approve_all(start, 0)
+  and {
+    accepted,
+    end.status == Completed,
+    end.released == raised,
+    end.pool == 0,
+    fees * 10_000 <= raised * logic.max_fee_bps,
+  }
+}
+
+/// A distinct backer key for order `i`.
+fn backer_key(i: Int) -> ByteArray {
+  bytearray.push(#"a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2", i)
+}
+
+fn pledge_amounts() -> Fuzzer<List<Int>> {
+  fuzz.list_between(fuzz.int_between(2 * ada, 1_000 * ada), 1, 6)
+}
+
+test prop_batch_mints_one_share_per_pledged_lovelace(
+  amounts via pledge_amounts(),
+) {
+  let total = list.foldl(amounts, 0, fn(a, acc) { acc + a })
+  let orders =
+    list.indexed_map(amounts, fn(i, a) { pledge_input(backer_key(i), a, i + 1) })
+  let receipts =
+    list.indexed_map(amounts, fn(i, a) { share_output(backer_key(i), a) })
+  let tx_with =
+    fn(after: CampaignDatum) {
+      Transaction {
+        ..placeholder,
+        inputs: [campaign_input(terms()), ..orders],
+        reference_inputs: [settings_input(False)],
+        outputs: [campaign_output(after), ..receipts],
+        mint: from_asset(policy, shares(), total),
+        validity_range: interval.between(0, deadline),
+      }
+    }
+  let redeemer =
+    Batch { out: 0, backer_outs: list.indexed_map(amounts, fn(i, _) { i + 1 }) }
+  let after =
+    CampaignDatum { ..terms(), raised: total, pool: total, shares: total }
+  let tx = tx_with(after)
+  and {
+    run_spend(terms(), redeemer, tx),
+    run_mint(Follow, tx),
+    !run_spend(
+      terms(),
+      redeemer,
+      tx_with(CampaignDatum { ..after, raised: total + 1 }),
+    ),
+  }
+}
+
+fn any_fee() -> Fuzzer<Int> {
+  fuzz.int_between(0, 2_000)
+}
+
+test prop_launch_respects_the_fee_cap(fee_bps via any_fee()) {
+  let d = CampaignDatum { ..terms(), fee_bps }
+  let tx =
+    Transaction {
+      ..launch_tx(d),
+      reference_inputs: [settings_input_with(params(False, fee_bps))],
+    }
+  launch(tx) == ( fee_bps <= logic.max_fee_bps )
 }

@@ -19,7 +19,7 @@
 
 | | |
 |---|---|
-| **92** contract tests | **49 / 49** end-to-end checks on a local devnet |
+| **97** contract tests, 5 on random inputs | **49 / 49** end-to-end checks on a local devnet |
 | **4** real projects run on preprod | **2 of 3** committee approval, signed on chain |
 
 ## Watch the two-minute film
@@ -224,7 +224,7 @@ The project was scaffolded with [cardano-init](https://github.com/input-output-h
 
 ## Status
 
-Tranche runs on preprod with test ADA. The contract has 92 tests and an internal security review, but no external audit yet, and contracts-library 0.2.0 is itself pre-release. It is not ready to hold real money. An audit comes before mainnet.
+Tranche runs on preprod with test ADA. The contract has 97 tests (5 of them property tests on random inputs) and an internal security review, but no external audit yet, and contracts-library 0.2.0 is itself pre-release. It is not ready to hold real money. An audit comes before mainnet.
 
 ## Credits
 
