@@ -120,7 +120,7 @@ td.r, th.r { text-align: right; }
       <li>The creator receives <b>the whole sum</b> when the campaign ends.</li>
       <li>If the work stalls, <b>backers have no way back.</b> Over 75% of Kickstarter projects deliver late; about 9% never deliver.</li>
       <li>Escrow today means a person or a multisig <b>holding all of it</b>, and acting on time.</li>
-      <li>Grant programmes already pay by milestone, <b>by hand,</b> with spreadsheets and trust.</li>
+      <li>Serious funders already pay by milestone, <b>by hand:</b> Project Catalyst has paid <b>₳208M to 2,091 projects</b> this way, with the treasury holding the money.</li>
     </ul>
     <div class="card" style="background:var(--night);color:var(--on-dark)">
       <div class="num" style="color:var(--on-dark)">43.8<small style="color:var(--on-dark-2)"> / 100</small></div>
@@ -128,7 +128,7 @@ td.r, th.r { text-align: right; }
       <p style="color:var(--on-dark-3);margin-top:22px;font-size:22px">Holding shared money under rules is a measured gap on Cardano.</p>
     </div>
   </div>
-  <div class="foot"><span>Sources: Mollick 2014 (J. Business Venturing), Mollick 2015 (Wharton); links in docs/BUSINESS.md</span><span>2</span></div>
+  <div class="foot"><span>Sources: Mollick 2014 (J. Business Venturing), Mollick 2015 (Wharton), Catalyst Horizons 2025; links in docs/BUSINESS.md</span><span>2</span></div>
 </section>
 
 <!-- 3 · How it works -->
@@ -152,14 +152,14 @@ td.r, th.r { text-align: right; }
 <!-- 4 · Product -->
 <section class="slide">
   <div class="kicker">The product, live on preprod</div>
-  <h2>Two real projects, two endings.</h2>
+  <h2>Four real projects on preprod. Two endings:</h2>
   <div class="grid2" style="margin-top:56px">
     <div><div class="shot"><img src="shots/project-paid.png" alt="A project page: both milestones paid"></div>
       <p class="cap"><b>A project that delivered.</b> Two backers, 110 ADA. The reviewer approved both parts; the creator was paid in two streams.</p></div>
     <div><div class="shot"><img src="shots/project-back.png" alt="A project page: first part paid, the rest returned"></div>
       <p class="cap"><b>A project that stopped.</b> Part one paid, part two rejected. The backers took back the other 60 ADA, exactly in proportion.</p></div>
   </div>
-  <div class="foot"><span>tranche-bay.vercel.app</span><span>4</span></div>
+  <div class="foot"><span>Also live: a project reviewed by a 2-of-3 committee, and an open test project anyone can back · tranche-bay.vercel.app</span><span>4</span></div>
 </section>
 
 <!-- 5 · Trust -->
@@ -179,7 +179,7 @@ td.r, th.r { text-align: right; }
         <p style="color:var(--ink);font-size:27px;line-height:1.5"><b>Settings</b> for protocol parameters, with a delay before any change.<br><b>Linear vesting</b> for every payout.<br><b>Smart wallet</b> for an M-of-N reviewer committee.</p>
       </div>
       <div class="grid3" style="margin-top:36px;gap:24px">
-        <div><div class="num" style="font-size:64px">92</div><p class="muted" style="font-size:22px;margin-top:8px">validator tests</p></div>
+        <div><div class="num" style="font-size:64px">97</div><p class="muted" style="font-size:22px;margin-top:8px">validator tests, 5 on random transactions</p></div>
         <div><div class="num" style="font-size:64px">15</div><p class="muted" style="font-size:22px;margin-top:8px">review findings fixed, over two reviews</p></div>
         <div><div class="num" style="font-size:64px">e2e</div><p class="muted" style="font-size:22px;margin-top:8px">on a devnet and on preprod</p></div>
       </div>
@@ -221,11 +221,12 @@ td.r, th.r { text-align: right; }
         <tr><td style="border:0">50 projects a month</td><td class="r" style="border:0">500,000 ADA</td><td class="r" style="border:0"><b>5,000 ADA / mo</b></td></tr>
       </table>
       <p class="muted" style="font-size:20px;margin-top:6px">Illustrations of the mechanism, not forecasts.</p>
+      <p style="font-size:22px;margin-top:18px;color:var(--ink-2);line-height:1.45"><b style="color:var(--ink)">Costs stay small:</b> no server holds money, no database. Hosting, a chain-data plan and the keeper's fees (about 0.4 ADA per action). The big cost is the audit.</p>
     </div>
   </div>
   <div style="margin-top:44px">
     <div class="step">NEXT REVENUE</div>
-    <span class="pill">Reviewer marketplace: a share of reviewers' fees</span><span class="pill">Notifications for backers and reviewers</span><span class="pill">White-label payouts for grant programmes and DAOs</span>
+    <span class="pill">Reviewer marketplace (a share of fees)</span><span class="pill">Notifications</span><span class="pill">White-label for grant programmes</span>
   </div>
   <div class="foot"><span>Tranche</span><span>7</span></div>
 </section>
@@ -255,7 +256,7 @@ td.r, th.r { text-align: right; }
   </div>
   <div class="grid3 risks" style="margin-top:52px">
     <div class="card"><div class="step">RISK · REVIEWER QUALITY</div><p>A bad reviewer can approve bad work. Every decision and each reviewer's record is public, a committee needs several signatures, and self-review is flagged.</p></div>
-    <div class="card"><div class="step">RISK · CONTRACT BUGS</div><p>92 validator tests and two internal reviews so far. An external audit and a cap per project come before any real money.</p></div>
+    <div class="card"><div class="step">RISK · CONTRACT BUGS</div><p>97 validator tests (5 run on random transactions) and two internal reviews so far. An external audit and a cap per project come before any real money.</p></div>
     <div class="card"><div class="step">RISK · REGULATION</div><p>Pledges are donations with a refund right, not investments: no profit share. Legal advice per market before mainnet.</p></div>
   </div>
   <div class="foot"><span>Tranche</span><span>9</span></div>
@@ -269,6 +270,7 @@ td.r, th.r { text-align: right; }
     <div>
       <p style="font-family:Newsreader,serif;font-size:52px;line-height:1.1">Nguyễn Quốc Dương</p>
       <p style="font-size:28px;color:var(--on-dark-2);margin-top:14px;line-height:1.5">Validator, transaction library, web app, preprod deployment and docs.<br>github.com/duongnq2798</p>
+      <p style="font-size:24px;color:var(--on-dark-3);margin-top:36px;line-height:1.5">Along the way: 16 notes on the Cardano dev stack, four of them sent to cardano-init as issues (#174–#177), and a two-minute film (docs/media).</p>
     </div>
     <div>
       <div class="step" style="color:var(--back-on-dark)">WHAT WOULD MOVE TRANCHE FORWARD</div>
