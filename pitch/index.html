@@ -164,7 +164,26 @@ td.r, th.r { text-align: right; }
   <div class="foot"><span>Tranche</span><span>3</span></div>
 </section>
 
-<!-- 4 · Product -->
+<!-- 4 · A campaign's currency -->
+<section class="slide">
+  <div class="kicker">Raise in dollars</div>
+  <h2>A dollar goal stays a dollar goal. Each part still waits for its milestone.</h2>
+  <div class="grid2" style="margin-top:64px;grid-template-columns:1.2fr 1fr;align-items:start">
+    <ul class="points">
+      <li>The creator picks the currency at launch: <b>ADA or a dollar stablecoin</b> (tUSDM on preprod, USDM on mainnet).</li>
+      <li>Pledges, payouts, the fee and refunds all move in it. A backer who takes money back <b>gets dollars back.</b></li>
+      <li>The contract names no token. It counts the one the campaign chose and <b>never mistakes ADA for it:</b> 12 contract tests, and a full campaign in a test dollar on a devnet.</li>
+    </ul>
+    <div class="card">
+      <div class="step">CARDANO'S TREASURY ALREADY PAYS THIS WAY</div>
+      <p style="color:var(--ink);font-size:26px;line-height:1.5">Since 2025 Intersect pays treasury-funded vendors through smart contracts built by Sundae Labs: <b>money released by milestone</b>, an oversight committee that can stop a milestone, unused funds returned.</p>
+      <p style="font-size:24px;line-height:1.5;margin-top:20px">Tranche gives anyone raising from the public the same discipline, with a dollar budget and refunds that need nobody's permission.</p>
+    </div>
+  </div>
+  <div class="foot"><span>Sources: Intersect, 2025 treasury withdrawal smart contracts; "the first vendor contract goes on chain"</span><span>4</span></div>
+</section>
+
+<!-- 5 · Product -->
 <section class="slide">
   <div class="kicker">The product, live on preprod</div>
   <h2>Four real projects on preprod. Two endings:</h2>
@@ -174,10 +193,10 @@ td.r, th.r { text-align: right; }
     <div><div class="shot"><img src="shots/project-back.png" alt="A project page: first part paid, the rest returned"></div>
       <p class="cap"><b>A project that stopped.</b> Part one paid, part two rejected. The backers took back the other 60 ADA, exactly in proportion.</p></div>
   </div>
-  <div class="foot"><span>Also live: a project reviewed by a 2-of-3 committee, and an open test project anyone can back · tranche-bay.vercel.app</span><span>4</span></div>
+  <div class="foot"><span>Also live: a project reviewed by a 2-of-3 committee, and an open test project anyone can back · tranche-bay.vercel.app</span><span>5</span></div>
 </section>
 
-<!-- 5 · Trust -->
+<!-- 6 · Trust -->
 <section class="slide">
   <div class="kicker">Why it can be trusted</div>
   <h2>Rules the ledger enforces, not promises.</h2>
@@ -194,16 +213,16 @@ td.r, th.r { text-align: right; }
         <p style="color:var(--ink);font-size:27px;line-height:1.5"><b>Settings</b> for protocol parameters, with a delay before any change.<br><b>Linear vesting</b> for every payout.<br><b>Smart wallet</b> for an M-of-N reviewer committee.</p>
       </div>
       <div class="grid3" style="margin-top:36px;gap:24px">
-        <div><div class="num" style="font-size:64px">97</div><p class="muted" style="font-size:22px;margin-top:8px">validator tests, 5 on random transactions</p></div>
+        <div><div class="num" style="font-size:64px">109</div><p class="muted" style="font-size:22px;margin-top:8px">validator tests, 5 on random transactions</p></div>
         <div><div class="num" style="font-size:64px">15</div><p class="muted" style="font-size:22px;margin-top:8px">review findings fixed, over two reviews</p></div>
         <div><div class="num" style="font-size:64px">e2e</div><p class="muted" style="font-size:22px;margin-top:8px">on a devnet and on preprod</p></div>
       </div>
     </div>
   </div>
-  <div class="foot"><span>Internal review only; an external audit comes before mainnet</span><span>5</span></div>
+  <div class="foot"><span>Internal review only; an external audit comes before mainnet</span><span>6</span></div>
 </section>
 
-<!-- 6 · Proof -->
+<!-- 7 · Proof -->
 <section class="slide">
   <div class="kicker">Proof on preprod</div>
   <h2>Every action, on a real ledger, with four separate wallets.</h2>
@@ -215,10 +234,10 @@ td.r, th.r { text-align: right; }
     <div><div class="num">62<small> s</small></div><p class="muted" style="font-size:26px;margin-top:14px">from a pledge on the live site to the keeper adding it to the pot, unattended</p></div>
     <div><div class="num">0</div><p class="muted" style="font-size:26px;margin-top:14px">servers or databases holding money or data. Project text lives in transaction metadata.</p></div>
   </div>
-  <div class="foot"><span>Every hash: docs/TESTING_REPORT.md</span><span>6</span></div>
+  <div class="foot"><span>Every hash: docs/TESTING_REPORT.md</span><span>7</span></div>
 </section>
 
-<!-- 7 · A real wallet -->
+<!-- 8 · A real wallet -->
 <section class="slide">
   <div class="kicker">Used the way a backer would</div>
   <h2>One evening with a real Lace wallet: it worked, and it caught a bug.</h2>
@@ -234,10 +253,10 @@ td.r, th.r { text-align: right; }
     <div class="step">FOUND · FIXED</div>
     <p><b>My pledges said 25 ADA; the real number was 15.</b> The wallet still listed a coin the chain had already spent. Scripts never see that lag. A failing test first, the fix the same evening (d4efdb7), then every suite again on a fresh clone.</p>
   </div>
-  <div class="foot"><span>Two-minute walkthrough with captions: vimeo.com/1254789017 · also the Watch demo button on tranche-bay.vercel.app</span><span>7</span></div>
+  <div class="foot"><span>Two-minute walkthrough with captions: vimeo.com/1254789017 · also the Watch demo button on tranche-bay.vercel.app</span><span>8</span></div>
 </section>
 
-<!-- 8 · Business model -->
+<!-- 9 · Business model -->
 <section class="slide">
   <div class="kicker">How Tranche makes money</div>
   <h2>1% of the money that actually reaches a creator.</h2>
@@ -260,10 +279,10 @@ td.r, th.r { text-align: right; }
     <div class="step">NEXT REVENUE</div>
     <span class="pill">Reviewer marketplace (a share of reviewer fees)</span><span class="pill">Notifications</span><span class="pill">White-label payouts for grant programmes</span>
   </div>
-  <div class="foot"><span>Kickstarter fees: help.kickstarter.com, "What are the fees?"</span><span>8</span></div>
+  <div class="foot"><span>Kickstarter fees: help.kickstarter.com, "What are the fees?"</span><span>9</span></div>
 </section>
 
-<!-- 9 · Unit economics -->
+<!-- 10 · Unit economics -->
 <section class="slide">
   <div class="kicker">Unit economics</div>
   <h2>A delivered project earns about ten times what it costs to serve.</h2>
@@ -286,10 +305,10 @@ td.r, th.r { text-align: right; }
     </div>
   </div>
   
-  <div class="foot"><span>Keeper fee measured on preprod (docs/TESTING_REPORT.md) · Catalyst Horizons 2025</span><span>9</span></div>
+  <div class="foot"><span>Keeper fee measured on preprod (docs/TESTING_REPORT.md) · Catalyst Horizons 2025</span><span>10</span></div>
 </section>
 
-<!-- 10 · Market and go to market -->
+<!-- 11 · Market and go to market -->
 <section class="slide">
   <div class="kicker">Who it is for, and how we reach them</div>
   <h2>Start where milestone payment is already the habit.</h2>
@@ -299,28 +318,28 @@ td.r, th.r { text-align: right; }
     <div class="card"><div class="step">ALONGSIDE</div><h3>Creators in Vietnam and Southeast Asia</h3><p>Where the team is. The app speaks plain words, never "UTxO", so people new to crypto can back a project with confidence.</p></div>
   </div>
   <p class="lead" style="margin-top:56px;font-size:30px"><b style="color:var(--ink)">Why now:</b> the treasury tooling gap is measured, funders already pay by milestone by hand, and IOG's contracts-library now provides the settings, vesting and multisig pieces this needs.</p>
-  <div class="foot"><span>Tranche</span><span>10</span></div>
+  <div class="foot"><span>Tranche</span><span>11</span></div>
 </section>
 
-<!-- 11 · Roadmap -->
+<!-- 12 · Roadmap -->
 <section class="slide">
   <div class="kicker">Roadmap</div>
   <h2>From a working preprod protocol to real money, safely.</h2>
   <div class="road">
-    <div class="done"><div class="dot"></div><h3>Dec 2026 · done</h3><p>Contract, library and web app live on preprod. Review committees, a reference script, a keeper that adds pledges on its own.</p></div>
+    <div class="done"><div class="dot"></div><h3>Dec 2026 · done</h3><p>Contract, library and web app live on preprod. Campaigns in ADA or a dollar stablecoin, review committees, a keeper that adds pledges on its own.</p></div>
     <div><div class="dot"></div><h3>Q1 2027</h3><p>External audit. Committee signing in the browser. Five pilot projects with real reviewers.</p></div>
-    <div><div class="dot"></div><h3>Q2 2027</h3><p>Mainnet with a cap per project. First grant-programme partner.</p></div>
+    <div><div class="dot"></div><h3>Q2 2027</h3><p>Mainnet with a cap per project, raising in ADA or USDM. First grant-programme partner.</p></div>
     <div><div class="dot"></div><h3>H2 2027</h3><p>Reviewer marketplace with public track records. White-label payouts.</p></div>
   </div>
   <div class="grid3 risks" style="margin-top:52px">
     <div class="card"><div class="step">RISK · REVIEWER QUALITY</div><p>A bad reviewer can approve bad work. Every decision and each reviewer's record is public, a committee needs several signatures, and self-review is flagged.</p></div>
-    <div class="card"><div class="step">RISK · CONTRACT BUGS</div><p>97 validator tests (5 run on random transactions) and two internal reviews so far. An external audit and a cap per project come before any real money.</p></div>
+    <div class="card"><div class="step">RISK · CONTRACT BUGS</div><p>109 validator tests (5 run on random transactions) and two internal reviews so far. An external audit and a cap per project come before any real money.</p></div>
     <div class="card"><div class="step">RISK · REGULATION</div><p>Pledges are donations with a refund right, not investments: no profit share. Legal advice per market before mainnet.</p></div>
   </div>
-  <div class="foot"><span>Tranche</span><span>11</span></div>
+  <div class="foot"><span>Tranche</span><span>12</span></div>
 </section>
 
-<!-- 12 · Team and ask -->
+<!-- 13 · Team and ask -->
 <section class="slide dark">
   <div class="kicker">Team and ask</div>
   <h2 style="color:var(--on-dark)">Built end to end by one developer in three days.</h2>
@@ -342,7 +361,7 @@ td.r, th.r { text-align: right; }
   <div class="foot"><span>tranche-bay.vercel.app</span><span>github.com/duongnq2798/tranche</span></div>
 </section>
 
-<!-- 13 · Questions we expect -->
+<!-- 14 · Questions we expect -->
 <section class="slide">
   <div class="kicker">Questions we expect</div>
   <h2>The hard ones, answered plainly.</h2>
@@ -351,7 +370,7 @@ td.r, th.r { text-align: right; }
     <div class="card"><div class="step">WHAT IF TRANCHE DISAPPEARS?</div><p>Nothing is lost. The money sits in the contract, not with us. Refunds, approvals and claims need no Tranche server, and the open-source library and CLI do every action. A missed review lets anyone end the payouts so backers refund.</p></div>
     <div class="card"><div class="step">WHY NOT A MULTISIG, OR A GRANT TREASURY?</div><p>Both hold all of the money and pay by hand. Tranche releases only the approved share, streams it, and gives backers a refund right that needs no one's permission. A grant programme can run its own instance as its payout rail.</p></div>
   </div>
-  <div class="foot"><span>Tranche</span><span>13</span></div>
+  <div class="foot"><span>Tranche</span><span>14</span></div>
 </section>
 
 </body>
