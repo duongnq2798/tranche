@@ -97,8 +97,27 @@ fn minted(tx: Transaction, policy: PolicyId) -> Pairs<AssetName, Int> {
   assets.tokens(tx.mint, policy) |> dict.to_pairs()
 }
 
-fn add_lovelace(value: Assets, delta: Int) -> Assets {
-  assets.add(value, ada_policy_id, ada_asset_name, delta)
+/// How much of the campaign's currency `value` holds.
+pub fn amount_of(value: Assets, c: CampaignDatum) -> Int {
+  assets.quantity_of(value, c.currency_policy, c.currency_name)
+}
+
+fn add_amount(value: Assets, c: CampaignDatum, delta: Int) -> Assets {
+  assets.add(value, c.currency_policy, c.currency_name, delta)
+}
+
+pub fn is_ada(c: CampaignDatum) -> Bool {
+  c.currency_policy == ada_policy_id
+}
+
+/// The currency is ADA (with the empty asset name) or a native token that is
+/// not one of this script's own (campaign NFTs and share tokens).
+pub fn currency_valid(c: CampaignDatum, policy: PolicyId) -> Bool {
+  if is_ada(c) {
+    c.currency_name == ada_asset_name
+  } else {
+    c.currency_policy != policy
+  }
 }
 
 fn holds_campaign_nft(value: Assets, policy: PolicyId) -> Bool {
@@ -253,6 +272,7 @@ pub fn validate_mint(
         assets.lovelace_of(output.value) >= min_reserve,
         output.reference_script == None,
         d.campaign_id == id,
+        currency_valid(d, policy),
         launch_datum_valid(d, params),
         authorization.is_authorized(
           d.creator,
@@ -348,7 +368,7 @@ fn validate_campaign(
           pledges,
           backer_outs,
           tx.outputs,
-          c.campaign_id,
+          c,
           policy,
           params.min_pledge,
           0,
@@ -358,7 +378,7 @@ fn validate_campaign(
         tx,
         out,
         own_address,
-        add_lovelace(value, total),
+        add_amount(value, c, total),
         CampaignDatum {
           ..c,
           raised: c.raised + total,
@@ -421,8 +441,8 @@ fn validate_campaign(
           locker: c.creator,
           vesting: [
             VestedAsset {
-              policy: ada_policy_id,
-              name: ada_asset_name,
+              policy: c.currency_policy,
+              name: c.currency_name,
               total: vested,
             },
           ],
@@ -432,16 +452,28 @@ fn validate_campaign(
         }
       expect Some(vest) = list.at(tx.outputs, vest_out)
       expect vest.address == address.from_script(vesting_hash)
-      expect vest.value == assets.from_lovelace(vested)
+      // An ADA tranche is exactly the vested lovelace. A token tranche is
+      // exactly the vested tokens, plus whatever ADA the builder adds so the
+      // output meets the ledger's min-UTxO (it goes to the creator too).
+      expect
+        if is_ada(c) {
+          vest.value == assets.from_lovelace(vested)
+        } else {
+          assets.without_lovelace(vest.value) == assets.from_asset(
+            c.currency_policy,
+            c.currency_name,
+            vested,
+          )
+        }
       expect vest.datum == InlineDatum(vesting_datum)
       expect vest.reference_script == None
-      expect fee_paid(tx, fee_out, c.fee_address, fee)
+      expect fee_paid(tx, fee_out, c, fee)
       let last = next + 1 == list.length(c.milestones)
       continues(
         tx,
         out,
         own_address,
-        add_lovelace(value, -tranche),
+        add_amount(value, c, -tranche),
         CampaignDatum {
           ..c,
           released: cumulative,
@@ -471,7 +503,7 @@ fn validate_campaign(
       let burned = -quantity
       expect burned > 0 && burned <= c.shares
       // The last refund takes whatever is left, so rounding never strands
-      // lovelace in the campaign.
+      // anything in the campaign.
       let payout =
         if burned == c.shares {
           c.pool
@@ -482,7 +514,7 @@ fn validate_campaign(
         tx,
         out,
         own_address,
-        add_lovelace(value, -payout),
+        add_amount(value, c, -payout),
         CampaignDatum { ..c, pool: c.pool - payout, shares: c.shares - burned },
       )
     }
@@ -508,25 +540,26 @@ fn validate_campaign(
   }
 }
 
-/// No fee is due, or output `fee_out` pays at least `fee` to `fee_address`.
-fn fee_paid(tx: Transaction, fee_out: Int, fee_address: Address, fee: Int) -> Bool {
+/// No fee is due, or output `fee_out` pays at least `fee` of the campaign's
+/// currency to its `fee_address`.
+fn fee_paid(tx: Transaction, fee_out: Int, c: CampaignDatum, fee: Int) -> Bool {
   if fee == 0 {
     True
   } else {
     expect Some(output) = list.at(tx.outputs, fee_out)
-    output.address == fee_address && assets.lovelace_of(output.value) >= fee
+    output.address == c.fee_address && amount_of(output.value, c) >= fee
   }
 }
 
 /// Check every pledge order consumed by a `Batch` and return the total pledged.
 /// Order `i` must belong to this campaign, pledge at least `min_pledge`, and
 /// its backer must receive, at output `outs[i]`, the order's value minus the
-/// pledged lovelace plus `amount` share tokens.
+/// pledged amount of the campaign's currency, plus `amount` share tokens.
 fn fold_pledges(
   inputs: List<Input>,
   outs: List<Int>,
   outputs: List<Output>,
-  campaign_id: ByteArray,
+  c: CampaignDatum,
   policy: PolicyId,
   min_pledge: Int,
   acc: Int,
@@ -541,14 +574,14 @@ fn fold_pledges(
       expect InlineDatum(raw) = input.output.datum
       expect datum: TrancheDatum = raw
       expect Pledge(p) = datum
-      expect p.campaign_id == campaign_id
+      expect p.campaign_id == c.campaign_id
       expect p.amount > 0 && p.amount >= min_pledge
-      expect assets.lovelace_of(input.output.value) >= p.amount
+      expect amount_of(input.output.value, c) >= p.amount
       expect Some(output) = list.at(outputs, out_ix)
       let owed =
         input.output.value
-          |> add_lovelace(-p.amount)
-          |> assets.add(policy, share_name(campaign_id), p.amount)
+          |> add_amount(c, -p.amount)
+          |> assets.add(policy, share_name(c.campaign_id), p.amount)
       expect output.address == p.backer_address
       expect assets.match(output.value, owed, fn(have, want) { have >= want })
       // Nothing that could make the shares unspendable at a script address.
@@ -558,7 +591,7 @@ fn fold_pledges(
         rest_inputs,
         rest_outs,
         outputs,
-        campaign_id,
+        c,
         policy,
         min_pledge,
         acc + p.amount,

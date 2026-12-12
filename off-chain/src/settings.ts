@@ -82,6 +82,12 @@ export type SettingsDeployment = {
    * instead of carrying it.
    */
   trancheScriptRef?: { txHash: string; outputIndex: number };
+  /**
+   * Policy ids of earlier Tranche validators bound to this same Settings
+   * instance. Their campaigns are not served any more, but their histories
+   * still count in the reviewers' records.
+   */
+  earlierPolicyIds?: string[];
 };
 
 /** The current value and any pending proposal. */

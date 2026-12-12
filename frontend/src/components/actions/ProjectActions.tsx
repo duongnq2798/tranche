@@ -7,7 +7,7 @@ import { HoldButton } from "@/components/HoldButton";
 import { TxStatus } from "@/components/bits";
 import { useTx } from "@/lib/client/tx";
 import { useWallet } from "@/lib/client/wallet";
-import { ada, type CampaignView, durationOf, milestoneName, parseAda, phaseOf, refundOf, splitPledge } from "@/lib/view";
+import { ada, type CampaignView, money, durationOf, milestoneName, parseAda, phaseOf, refundOf, splitPledge } from "@/lib/view";
 
 import { ActionButton } from "./ActionButton";
 import { ConnectInline } from "./Connect";
@@ -111,7 +111,7 @@ function PledgeBox({ c, min, deposit, connected }: { c: CampaignView; min: bigin
           aria-describedby="pledge-split pledge-help"
           disabled={busy}
         />
-        <span>ADA</span>
+        <span>{c.currency.ticker}</span>
       </div>
       <ul className="rows" id="pledge-split">
         {parts.map((p, i) => (
@@ -119,7 +119,7 @@ function PledgeBox({ c, min, deposit, connected }: { c: CampaignView; min: bigin
             <span>
               Paid when “<bdi>{milestoneName(c, i)}</bdi>” is approved
             </span>
-            <b className="num">{ada(p)}</b>
+            <b className="num">{money(c, p)}</b>
           </li>
         ))}
         <li>
@@ -130,7 +130,7 @@ function PledgeBox({ c, min, deposit, connected }: { c: CampaignView; min: bigin
       {connected ? (
         <>
           <HoldButton
-            label={amount === null ? "Enter an amount" : ok ? `Hold to back ${ada(amount)}` : `The smallest pledge is ${ada(min)}`}
+            label={amount === null ? "Enter an amount" : ok ? `Hold to back ${money(c, amount)}` : `The smallest pledge is ${money(c, min)}`}
             disabled={!ok || phase.kind === "done"}
             busy={busy}
             onHint={setHint}
@@ -162,7 +162,7 @@ function PledgeBox({ c, min, deposit, connected }: { c: CampaignView; min: bigin
       {c.pending.count > 0 && (
         <div style={{ marginTop: 18 }}>
           <div className="kicker">
-            {c.pending.count} pledge{c.pending.count === 1 ? "" : "s"} waiting ({ada(c.pending.lovelace)})
+            {c.pending.count} pledge{c.pending.count === 1 ? "" : "s"} waiting ({money(c, c.pending.lovelace)})
           </div>
           <p className="small muted" style={{ margin: 0 }}>
             {w.config.keeper
@@ -206,7 +206,7 @@ function MyOrders({ c, me }: { c: CampaignView; me: Me }) {
       {orders.map((o) => (
         <div key={`${o.txHash}#${o.outputIndex}`} style={{ marginTop: 8 }}>
           <div className="small">
-            <b className="num">{ada(o.amount)}</b> plus the deposit
+            <b className="num">{money(c, o.amount)}</b> plus the deposit
           </div>
           <ActionButton
             tone="soft"
@@ -244,7 +244,7 @@ function ReviewBox({ c, overdue, isReviewer, connected }: { c: CampaignView; ove
         <div className="kicker">Review overdue</div>
         <p style={{ margin: 0 }}>
           “<bdi>{milestoneName(c, next)}</bdi>” was not approved in time. Anyone can now end the payouts, so backers can take back the{" "}
-          {ada(BigInt(c.pool))} not yet paid.
+          {money(c, BigInt(c.pool))} not yet paid.
         </p>
         {connected ? (
           <ActionButton
@@ -269,7 +269,7 @@ function ReviewBox({ c, overdue, isReviewer, connected }: { c: CampaignView; ove
       <ul className="rows">
         <li>
           <span>If approved, paid to the creator</span>
-          <b className="num">{ada(tranche - fee)}</b>
+          <b className="num">{money(c, tranche - fee)}</b>
         </li>
         <li>
           <span>Paid out over</span>
@@ -277,7 +277,7 @@ function ReviewBox({ c, overdue, isReviewer, connected }: { c: CampaignView; ove
         </li>
         <li>
           <span>If rejected, back to backers</span>
-          <b className="num">{ada(BigInt(c.pool))}</b>
+          <b className="num">{money(c, BigInt(c.pool))}</b>
         </li>
       </ul>
       {c.reviewer.kind === "committee" ? (
@@ -295,7 +295,7 @@ function ReviewBox({ c, overdue, isReviewer, connected }: { c: CampaignView; ove
           </label>
           <ActionButton
             label="Approve"
-            confirm={`Approving pays ${ada(tranche - fee)} to the creator over ${days}. It cannot be undone.`}
+            confirm={`Approving pays ${money(c, tranche - fee)} to the creator over ${days}. It cannot be undone.`}
             build={async () => (await w.contract()).approve(c.id, undefined, decision())}
             done="Approved. The payout has started."
           />
@@ -348,7 +348,7 @@ function RefundBox({ c, connected }: { c: CampaignView; connected: boolean }) {
         What was not paid belongs to the backers again.
       </p>
       <p className="small muted" style={{ margin: 0 }}>
-        {ada(BigInt(c.pool))} is waiting to be taken back. There is no deadline.
+        {money(c, BigInt(c.pool))} is waiting to be taken back. There is no deadline.
       </p>
       {!connected ? (
         <div style={{ marginTop: 14 }}>
@@ -363,11 +363,11 @@ function RefundBox({ c, connected }: { c: CampaignView; connected: boolean }) {
       ) : (
         <>
           <div className="meter-big num" style={{ marginTop: 16 }}>
-            {ada(payout)}
+            {money(c, payout)}
           </div>
           <div className="meter-sub">your share</div>
           <ActionButton
-            label={`Take back ${ada(payout)}`}
+            label={`Take back ${money(c, payout)}`}
             build={async () => (await (await w.contract()).refund(c.id)).built}
             done="Sent back to your wallet."
             onDone={load}

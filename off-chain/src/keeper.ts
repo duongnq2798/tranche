@@ -78,11 +78,13 @@ export async function keeperTasks(tranche: TrancheContract, margin?: number): Pr
     tranche.readSettings(),
     tranche.now(),
   ]);
+  const currencyOf = new Map(campaigns.map((c) => [c.datum.campaignId, c.datum.currency]));
   return planKeeper({
     campaigns,
     pledges: pledges.map((p) => ({
       datum: p.datum,
-      batchable: isBatchable(p, settings.params.minPledge),
+      // An order for a campaign that is gone is never batchable.
+      batchable: currencyOf.has(p.datum.campaignId) && isBatchable(p, settings.params.minPledge, currencyOf.get(p.datum.campaignId)),
     })),
     now,
     minPledge: settings.params.minPledge,

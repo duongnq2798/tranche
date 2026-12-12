@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 
 import { getTrancheValidator, hasBundledBlueprint, type SettingsRef } from "./contract.js";
 import {
+  ADA,
   assertLaunchTerms,
+  currencyOfUnit,
   type CampaignDatum,
   campaignDatumToData,
   campaignIdOf,
@@ -30,6 +32,7 @@ const campaign: CampaignDatum = {
   creator: { kind: "key", hash: KEY },
   creatorAddress: ADDRESS,
   reviewer: { kind: "authorizer", credential: { kind: "key", hash: "d1".repeat(28) } },
+  currency: ADA,
   goal: 100_000_000n,
   deadline: 1_000_000,
   milestones: [
@@ -82,6 +85,27 @@ describe("datums", () => {
     };
     const cbor = serializeData(campaignDatumToData(active), "Mesh");
     expect(decodeTrancheDatum(cbor, 0)).toEqual({ kind: "campaign", campaign: active });
+  });
+
+  it("round-trips a campaign that raises a token", () => {
+    const usd: CampaignDatum = { ...campaign, currency: { policyId: "5d".repeat(28), assetName: "7455534d" } };
+    const cbor = serializeData(campaignDatumToData(usd), "Mesh");
+    expect(decodeTrancheDatum(cbor, 0)).toEqual({ kind: "campaign", campaign: usd });
+  });
+
+  it("reads a campaign launched before currencies existed as an ADA campaign", () => {
+    // The old layout: the same record without the two currency fields.
+    const full = campaignDatumToData(campaign) as { alternative: number; fields: { alternative: number; fields: unknown[] }[] };
+    const record = full.fields[0]!;
+    const legacy = { ...full, fields: [{ ...record, fields: [...record.fields.slice(0, 4), ...record.fields.slice(6)] }] };
+    const cbor = serializeData(legacy as never, "Mesh");
+    expect(decodeTrancheDatum(cbor, 0)).toEqual({ kind: "campaign", campaign });
+  });
+
+  it("names a currency by its asset unit", () => {
+    expect(currencyOfUnit("lovelace")).toEqual(ADA);
+    expect(currencyOfUnit("5d".repeat(28) + "7455534d")).toEqual({ policyId: "5d".repeat(28), assetName: "7455534d" });
+    expect(() => currencyOfUnit("not-a-unit")).toThrow();
   });
 
   it("round-trips a pledge order through CBOR", () => {

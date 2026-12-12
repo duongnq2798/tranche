@@ -8,9 +8,9 @@ import { ActionButton } from "@/components/actions/ActionButton";
 import { ConnectInline } from "@/components/actions/Connect";
 import { PhaseTag, TrancheBar, Untrusted } from "@/components/bits";
 import { useWallet } from "@/lib/client/wallet";
-import { ada, type CampaignView, dateOf, milestoneName, phaseOf, refundOf, relTime, titleOf } from "@/lib/view";
+import { type CampaignView, currencyView, type CurrencyView, dateOf, money, milestoneName, phaseOf, refundOf, relTime, titleOf } from "@/lib/view";
 
-type Stream = { txHash: string; outputIndex: number; total: bigint; left: bigint; start: number; end: number };
+type Stream = { txHash: string; outputIndex: number; currency: CurrencyView; total: bigint; left: bigint; start: number; end: number };
 type Held = { c: CampaignView; shares: bigint };
 type Loaded = { mine: CampaignView[]; review: CampaignView[]; held: Held[]; streams: Stream[] };
 
@@ -47,14 +47,24 @@ export function MyPage() {
         const shares = balances.get(c.id) ?? 0n;
         if (shares > 0n) held.push({ c, shares });
       }
-      const streams = (await k.listVestings(me.keyHash)).map((v) => ({
-        txHash: v.utxo.input.txHash,
-        outputIndex: v.utxo.input.outputIndex,
-        total: v.datum.vesting.reduce((a, x) => (x.policyId === "" ? a + x.total : a), 0n),
-        left: BigInt(v.utxo.output.amount.find((a) => a.unit === "lovelace")?.quantity ?? "0"),
-        start: v.datum.startTime,
-        end: v.datum.endTime,
-      }));
+      // A tranche streams one asset: ADA, or the campaign's token (the ADA
+      // that holds a token stream up is not counted as pay).
+      const streams = (await k.listVestings(me.keyHash)).flatMap((v) => {
+        const asset = v.datum.vesting[0];
+        if (!asset) return [];
+        const currency = currencyView(asset);
+        return [
+          {
+            txHash: v.utxo.input.txHash,
+            outputIndex: v.utxo.input.outputIndex,
+            currency,
+            total: asset.total,
+            left: BigInt(v.utxo.output.amount.find((a) => a.unit === currency.unit)?.quantity ?? "0"),
+            start: v.datum.startTime,
+            end: v.datum.endTime,
+          },
+        ];
+      });
       setData({
         mine: all.filter((c) => c.creatorKey === me.keyHash),
         review: all.filter((c) => c.reviewer.kind !== "committee" && c.reviewer.hash === me.keyHash && c.status.kind === "active"),
@@ -128,10 +138,10 @@ export function MyPage() {
                   <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
                     <div>
                       <div className="meter-big num" style={{ fontSize: 32 }}>
-                        {ada(ready)}
+                        {money(s, ready)}
                       </div>
                       <div className="meter-sub" style={{ marginBottom: 10 }}>
-                        ready to withdraw, of {ada(s.total)} paid out from {dateOf(s.start)} to {dateOf(s.end)}
+                        ready to withdraw, of {money(s, s.total)} paid out from {dateOf(s.start)} to {dateOf(s.end)}
                       </div>
                     </div>
                   </div>
@@ -140,7 +150,7 @@ export function MyPage() {
                   </div>
                   {ready > 0n ? (
                     <ActionButton
-                      label={`Withdraw ${ada(ready)}`}
+                      label={`Withdraw ${money(s, ready)}`}
                       build={async () => {
                         const k = await w.contract();
                         const me = await w.key();
@@ -203,9 +213,9 @@ export function MyPage() {
                   </div>
                   <TrancheBar campaign={c} small />
                   <p className="small" style={{ margin: "10px 0 0" }}>
-                    You backed {ada(shares)}.
+                    You backed {money(c, shares)}.
                     {phase === "failed" && (
-                      <b style={{ color: "var(--back)" }}> {ada(refundOf(c, shares))} is yours to take back.</b>
+                      <b style={{ color: "var(--back)" }}> {money(c, refundOf(c, shares))} is yours to take back.</b>
                     )}
                   </p>
                 </Link>

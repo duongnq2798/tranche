@@ -38,8 +38,12 @@ import {
   type TrancheProvider,
 } from "./contract.js";
 import {
+  ADA,
   assertLaunchTerms,
   type CampaignDatum,
+  type Currency,
+  isAda,
+  unitOf,
   campaignDatumToData,
   campaignIdOf,
   type Credential,
@@ -93,10 +97,29 @@ export const MIN_PLEDGE_DEPOSIT = 1_500_000n;
  * deposit for its backer output. Orders that fail this are left alone; their
  * backers can still cancel them.
  */
-export function isBatchable(order: { datum: PledgeDatum; utxo: UTxO }, minPledge: bigint): boolean {
-  const ada = order.utxo.output.amount.every((a) => a.unit === "lovelace");
-  return ada && order.datum.amount >= minPledge && valueOf(order.utxo).lovelace! >= order.datum.amount + MIN_PLEDGE_DEPOSIT;
+export function isBatchable(
+  order: { datum: PledgeDatum; utxo: UTxO },
+  minPledge: bigint,
+  currency: Currency = ADA,
+): boolean {
+  if (order.datum.amount < minPledge) return false;
+  const value = valueOf(order.utxo);
+  if (isAda(currency)) {
+    const onlyAda = order.utxo.output.amount.every((a) => a.unit === "lovelace");
+    return onlyAda && (value.lovelace ?? 0n) >= order.datum.amount + MIN_PLEDGE_DEPOSIT;
+  }
+  // A token order holds its deposit in ADA and the pledge in the token, nothing else.
+  const unit = unitOf(currency);
+  const onlyTheseTwo = order.utxo.output.amount.every((a) => a.unit === "lovelace" || a.unit === unit);
+  return onlyTheseTwo && (value.lovelace ?? 0n) >= MIN_PLEDGE_DEPOSIT && (value[unit] ?? 0n) >= order.datum.amount;
 }
+
+/**
+ * ADA put in an output that carries a token tranche or fee: enough for the
+ * ledger's min-UTxO. It goes to the creator (with the stream) or the fee
+ * address, paid by whoever builds the transaction.
+ */
+export const TOKEN_OUTPUT_ADA = 2_000_000n;
 /** Validity window of an Approve: well inside the validator's limit. */
 const APPROVE_WINDOW_MS = Math.min(TX_TTL_MS, MAX_APPROVE_WINDOW_MS);
 /** A fee output below the ledger's min-UTxO is topped up by the payer. */
@@ -119,6 +142,8 @@ export type LaunchTerms = {
   milestones: Milestone[];
   streamMs: number;
   reviewer: Reviewer;
+  /** What the campaign raises in: ADA (the default) or a native token. */
+  currency?: Currency;
   /** Lovelace locked with the NFT (default `DEFAULT_RESERVE`). */
   reserve?: bigint;
   /** Title, story and milestone names, written to the launch metadata. */
@@ -153,8 +178,10 @@ function valueOf(utxo: UTxO): Value {
   return value;
 }
 
-function addLovelace(value: Value, delta: bigint): Value {
-  return { ...value, lovelace: (value.lovelace ?? 0n) + delta };
+function addUnit(value: Value, unit: string, delta: bigint): Value {
+  const next = { ...value, [unit]: (value[unit] ?? 0n) + delta };
+  if (unit !== "lovelace" && next[unit] === 0n) delete next[unit];
+  return next;
 }
 
 /** Order references the way the ledger sorts inputs. */
@@ -419,10 +446,11 @@ export class TrancheContract {
     });
   }
 
-  private continuation(c: Campaign, datum: CampaignDatum, lovelaceDelta = 0n): PartEntry {
+  /** The campaign output again, its pool changed by `delta` of its currency. */
+  private continuation(c: Campaign, datum: CampaignDatum, delta = 0n): PartEntry {
     return output({
       address: c.utxo.output.address,
-      value: addLovelace(valueOf(c.utxo), lovelaceDelta),
+      value: addUnit(valueOf(c.utxo), unitOf(c.datum.currency), delta),
       datum: { type: "inline", data: campaignDatumToData(datum) },
       label: "campaign",
     });
@@ -462,6 +490,7 @@ export class TrancheContract {
       creator: { kind: "key", hash: creatorKey },
       creatorAddress: changeAddress,
       reviewer: terms.reviewer,
+      currency: terms.currency ?? ADA,
       goal: terms.goal,
       deadline: terms.deadline,
       milestones: terms.milestones,
@@ -509,13 +538,15 @@ export class TrancheContract {
       throw new Error("The fundraising deadline has passed");
     }
     const { params } = await this.readSettings();
-    if (amount < params.minPledge) throw new Error(`The minimum pledge is ${params.minPledge} lovelace`);
+    if (amount < params.minPledge) throw new Error(`The minimum pledge is ${params.minPledge} (smallest units)`);
     if (deposit < MIN_PLEDGE_DEPOSIT) throw new Error(`A pledge order needs a deposit of at least ${MIN_PLEDGE_DEPOSIT} lovelace`);
     const { address, keyHash } = await this.walletKey();
     return this.build([
       output({
         address: this.address,
-        value: { lovelace: amount + deposit },
+        value: isAda(c.currency)
+          ? { lovelace: amount + deposit }
+          : { lovelace: deposit, [unitOf(c.currency)]: amount },
         datum: {
           type: "inline",
           data: pledgeDatumToData({
@@ -557,7 +588,7 @@ export class TrancheContract {
     // Only orders a batch can always build (see isBatchable): one bad order
     // must never block the honest ones.
     const orders = (await this.listPledges(campaignId))
-      .filter((o) => isBatchable(o, params.minPledge))
+      .filter((o) => isBatchable(o, params.minPledge, c.datum.currency))
       .sort((a, b) => compareRefs(utxoRef(a.utxo), utxoRef(b.utxo)))
       .slice(0, maxOrders);
     if (orders.length === 0) throw new Error("No pending pledge orders to batch");
@@ -599,7 +630,7 @@ export class TrancheContract {
       ...orders.map((o) =>
         output({
           address: o.datum.backerAddress,
-          value: { ...addLovelace(valueOf(o.utxo), -o.datum.amount), [shares]: o.datum.amount },
+          value: { ...addUnit(valueOf(o.utxo), unitOf(c.datum.currency), -o.datum.amount), [shares]: o.datum.amount },
           label: label(o),
         }),
       ),
@@ -656,7 +687,7 @@ export class TrancheContract {
     const vesting: VestingDatum = {
       beneficiary: c.datum.creator,
       locker: c.datum.creator,
-      vesting: [{ policyId: "", assetName: "", total: t.vested }],
+      vesting: [{ policyId: c.datum.currency.policyId, assetName: c.datum.currency.assetName, total: t.vested }],
       startTime: start,
       endTime: start + c.datum.streamMs,
       recoveryTime: start + c.datum.streamMs + 1,
@@ -690,14 +721,18 @@ export class TrancheContract {
       ),
       output({
         address: this.vestingAddress,
-        value: { lovelace: t.vested },
+        value: isAda(c.datum.currency)
+          ? { lovelace: t.vested }
+          : { lovelace: TOKEN_OUTPUT_ADA, [unitOf(c.datum.currency)]: t.vested },
         datum: { type: "inline", data: vestingDatumToData(vesting) },
         label: "vest",
       }),
       t.fee > 0n &&
         output({
           address: c.datum.feeAddress,
-          value: { lovelace: t.fee > MIN_FEE_OUTPUT ? t.fee : MIN_FEE_OUTPUT },
+          value: isAda(c.datum.currency)
+            ? { lovelace: t.fee > MIN_FEE_OUTPUT ? t.fee : MIN_FEE_OUTPUT }
+            : { lovelace: TOKEN_OUTPUT_ADA, [unitOf(c.datum.currency)]: t.fee },
           label: "fee",
         }),
       ...reviewer,

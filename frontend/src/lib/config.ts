@@ -33,3 +33,19 @@ export function explorerAddress(network: PublicConfig["network"], address: strin
   const host = network === "mainnet" ? "cardanoscan.io" : `${network}.cardanoscan.io`;
   return `https://${host}/address/${address}`;
 }
+
+/**
+ * Stablecoins a creator can raise in, besides ADA, per network. A campaign's
+ * currency is fixed at launch; the contract accepts any native token, and
+ * these are the ones the launch form offers. All have 6 decimals, like ADA.
+ */
+export const STABLECOINS: Record<PublicConfig["network"], { unit: string; ticker: string; about: string }[]> = {
+  // Moneta's test USDM, from their faucet at tusdm.moneta.global.
+  preprod: [{ unit: "", ticker: "tUSDM", about: "Moneta's test dollar (USDM on mainnet)" }],
+  preview: [],
+  mainnet: [],
+};
+
+export function stablecoinsOn(network: PublicConfig["network"]) {
+  return STABLECOINS[network].filter((s) => /^[0-9a-f]{56}([0-9a-f]{2})*$/.test(s.unit));
+}

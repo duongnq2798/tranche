@@ -1,7 +1,16 @@
 import { existsSync } from "node:fs";
 
 import { config as loadDotenv } from "dotenv";
-import { type BuiltTx, MeshWallet, type NetworkInput, YaciProvider } from "@meshsdk/core";
+import {
+  type BuiltTx,
+  ForgeScript,
+  MeshTxBuilder,
+  MeshWallet,
+  type NetworkInput,
+  resolveScriptHash,
+  stringToHex,
+  YaciProvider,
+} from "@meshsdk/core";
 import { describe, expect, it } from "vitest";
 
 import { Committee, launchCommittee } from "./committee.js";
@@ -19,6 +28,10 @@ import { TrancheContract } from "./tranche.js";
 //      are approved, the creator claims the streamed tranche, and closes it.
 //   B  fails: milestone 1 is approved, milestone 2 is rejected, the protocol
 //      is paused, and both backers still get their pro-rata refunds.
+//   C  is reviewed by a 2-of-3 committee: one milestone approved, one rejected.
+//   D  raises a test dollar token instead of ADA: pledges, batch, approval
+//      (the stream and the fee are paid in the token), claim, rejection and
+//      refunds all move the token.
 //
 // It is gated so it runs ONLY when a devnet is available (INDEXER_URL) and the
 // on-chain blueprint has been built; otherwise it skips, so `just test` stays
@@ -90,6 +103,12 @@ type Actor = { wallet: MeshWallet; address: string; tranche: TrancheContract };
       await waitForTx(provider, built.txHash, address);
       return built.txHash;
     }
+
+    const tokenAt = async (address: string, unit: string) =>
+      (await provider.fetchAddressUTxOs(address))
+        .flatMap((u) => u.output.amount)
+        .filter((a) => a.unit === unit)
+        .reduce((sum, a) => sum + BigInt(a.quantity), 0n);
 
     const lovelaceAt = async (address: string) =>
       (await provider.fetchAddressUTxOs(address))
@@ -172,6 +191,32 @@ type Actor = { wallet: MeshWallet; address: string; tranche: TrancheContract };
       return built.txHash;
     }
 
+    // A test dollar (6 decimals) for campaign D: the creator mints 1,000 with
+    // a one-signature native script and hands 100 to each backer.
+    const USD = 1_000_000n;
+    const forge = ForgeScript.withOneSignature(creator.address);
+    const usdCurrency = { policyId: resolveScriptHash(forge), assetName: stringToHex("tUSD") };
+    const usdUnit = usdCurrency.policyId + usdCurrency.assetName;
+    {
+      const mintTx = await new MeshTxBuilder({ fetcher: provider, submitter: provider })
+        .mint(String(1_000n * USD), usdCurrency.policyId, usdCurrency.assetName)
+        .mintingScript(forge)
+        .txOut(alice.address, [
+          { unit: "lovelace", quantity: "2000000" },
+          { unit: usdUnit, quantity: String(100n * USD) },
+        ])
+        .txOut(bob.address, [
+          { unit: "lovelace", quantity: "2000000" },
+          { unit: usdUnit, quantity: String(100n * USD) },
+        ])
+        .changeAddress(creator.address)
+        .selectUtxosFrom(await provider.fetchAddressUTxOs(creator.address))
+        .complete();
+      const hash = await creator.wallet.submitTx(await creator.wallet.signTx(mintTx));
+      await waitForTx(provider, hash, bob.address);
+    }
+    expect(await tokenAt(alice.address, usdUnit)).toBe(100n * USD);
+
     // ---------------------------------------------------------- launch A, B
     const now = await creator.tranche.now();
     const deadline = now + 120_000;
@@ -197,6 +242,10 @@ type Actor = { wallet: MeshWallet; address: string; tranche: TrancheContract };
     // C is reviewed by the committee: 30 ADA goal, 40% / 60%.
     const c = await creator.tranche.launch({ ...terms, goal: 30n * ADA, reviewer: committee.reviewer });
     await run(c.built, creator.address);
+    // D raises 100 test dollars, with the same milestones and reviewer as A.
+    const d = await creator.tranche.launch({ ...terms, goal: 100n * USD, currency: usdCurrency });
+    await run(d.built, creator.address);
+    expect((await creator.tranche.getCampaign(d.campaignId)).datum.currency).toEqual(usdCurrency);
     expect(a.campaignId).not.toBe(b.campaignId);
     expect((await creator.tranche.getCampaign(a.campaignId)).datum.status.kind).toBe("fundraising");
 
@@ -206,6 +255,10 @@ type Actor = { wallet: MeshWallet; address: string; tranche: TrancheContract };
     await run(await alice.tranche.pledge(b.campaignId, 30n * ADA), alice.address);
     await run(await bob.tranche.pledge(b.campaignId, 70n * ADA), bob.address);
     await run(await alice.tranche.pledge(c.campaignId, 30n * ADA), alice.address);
+    // D's pledges hold the token, with only the deposit in ADA.
+    await run(await alice.tranche.pledge(d.campaignId, 60n * USD), alice.address);
+    await run(await bob.tranche.pledge(d.campaignId, 50n * USD), bob.address);
+    expect(await tokenAt(alice.address, usdUnit)).toBe(40n * USD);
 
     // A pledge order can be taken back until it is batched.
     await run(await alice.tranche.pledge(a.campaignId, 10n * ADA), alice.address);
@@ -223,6 +276,14 @@ type Actor = { wallet: MeshWallet; address: string; tranche: TrancheContract };
     await run(batchA, bob.address);
     await run(await bob.tranche.batch(b.campaignId), bob.address);
     await run(await bob.tranche.batch(c.campaignId), bob.address);
+    await run(await bob.tranche.batch(d.campaignId), bob.address);
+    expect((await creator.tranche.getCampaign(d.campaignId)).datum).toMatchObject({
+      raised: 110n * USD,
+      pool: 110n * USD,
+      shares: 110n * USD,
+    });
+    const campaignD = (await creator.tranche.getCampaign(d.campaignId)).utxo;
+    expect(campaignD.output.amount.find((x) => x.unit === usdUnit)?.quantity).toBe(String(110n * USD));
     expect(await alice.tranche.listPledges()).toHaveLength(0);
     expect(await alice.tranche.shareBalance(a.campaignId)).toBe(60n * ADA);
     expect(await bob.tranche.shareBalance(a.campaignId)).toBe(50n * ADA);
@@ -232,9 +293,9 @@ type Actor = { wallet: MeshWallet; address: string; tranche: TrancheContract };
     // ------------------------------------------------------------- finalize
     await expect(creator.tranche.finalize(a.campaignId)).rejects.toThrow(/still open/);
     await waitUntil(provider, deadline + 7_000);
-    // The keeper finalizes all three, one transaction a round, with no other
+    // The keeper finalizes all four, one transaction a round, with no other
     // work invented: no batch is due and no review is late.
-    for (let round = 0; round < 3; round++) {
+    for (let round = 0; round < 4; round++) {
       const sent = (await runKeeper(bob.tranche, { margin: 5_000 })).filter((r) => r.txHash);
       expect(sent.map((r) => r.task.kind)).toEqual(["finalize"]);
       await waitForTx(provider, sent[0]!.txHash!, bob.address);
@@ -264,12 +325,30 @@ type Actor = { wallet: MeshWallet; address: string; tranche: TrancheContract };
       [44n * ADA - 440_000n, 40n * ADA - 400_000n].sort(),
     );
 
-    // The tranche streams for 15 s; claim it in full once it has.
+    // D's first milestone: 40% of 110 dollars streams in dollars, and the 1%
+    // fee is paid in dollars too.
+    const feeUsdBefore = await tokenAt(admin.address, usdUnit);
+    await run(await reviewer.tranche.approve(d.campaignId), reviewer.address);
+    expect((await creator.tranche.getCampaign(d.campaignId)).datum).toMatchObject({
+      released: 44n * USD,
+      pool: 66n * USD,
+      status: { kind: "active", next: 1 },
+    });
+    expect((await tokenAt(admin.address, usdUnit)) - feeUsdBefore).toBe(440_000n);
+    const usdStream = (await creator.tranche.listVestings(creatorKey)).find(
+      (s) => s.datum.vesting[0]!.policyId === usdCurrency.policyId,
+    )!;
+    expect(usdStream.datum.vesting[0]!.total).toBe(44n * USD - 440_000n);
+
+    // The tranches stream for 15 s; claim them in full once they have.
     const stream = streams.find((s) => s.datum.vesting[0]!.total === 44n * ADA - 440_000n)!;
-    await waitUntil(provider, stream.datum.endTime + 1_000);
+    await waitUntil(provider, Math.max(stream.datum.endTime, usdStream.datum.endTime) + 1_000);
     const creatorBefore = await lovelaceAt(creator.address);
     await run(await creator.tranche.claim(stream), creator.address);
     expect((await lovelaceAt(creator.address)) - creatorBefore).toBeGreaterThan(43n * ADA);
+    const usdBefore = await tokenAt(creator.address, usdUnit);
+    await run(await creator.tranche.claim(usdStream), creator.address);
+    expect((await tokenAt(creator.address, usdUnit)) - usdBefore).toBe(44n * USD - 440_000n);
 
     await run(await reviewer.tranche.approve(a.campaignId), reviewer.address);
     const doneA = (await creator.tranche.getCampaign(a.campaignId)).datum;
@@ -332,6 +411,18 @@ type Actor = { wallet: MeshWallet; address: string; tranche: TrancheContract };
     expect(aliceRefundC.payout).toBe(18n * ADA); // the sole backer takes the rest
     await run(aliceRefundC.built, alice.address);
     await run(await creator.tranche.close(c.campaignId), creator.address);
+
+    // ------------------------------------------- D: reject, refund in dollars
+    await run(await reviewer.tranche.reject(d.campaignId), reviewer.address);
+    const aliceUsd = await tokenAt(alice.address, usdUnit);
+    const aliceRefundD = await alice.tranche.refund(d.campaignId);
+    expect(aliceRefundD.payout).toBe(36n * USD); // 66 dollars left × 60 / 110 shares
+    await run(aliceRefundD.built, alice.address);
+    expect((await tokenAt(alice.address, usdUnit)) - aliceUsd).toBe(36n * USD);
+    const bobRefundD = await bob.tranche.refund(d.campaignId);
+    expect(bobRefundD.payout).toBe(30n * USD);
+    await run(bobRefundD.built, bob.address);
+    await run(await creator.tranche.close(d.campaignId), creator.address);
     expect(await creator.tranche.listCampaigns()).toHaveLength(0);
   }, 900_000);
 });

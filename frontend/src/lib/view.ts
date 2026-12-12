@@ -31,7 +31,9 @@ export type CampaignView = {
   creatorAddress: string;
   creatorKey: string;
   reviewer: ReviewerView;
-  /** Lovelace amounts as decimal strings. */
+  /** What the campaign raises in. Every amount below counts in its smallest unit. */
+  currency: CurrencyView;
+  /** Amounts as decimal strings, in the smallest unit of `currency`. */
   goal: string;
   raised: string;
   released: string;
@@ -55,8 +57,44 @@ export type DecisionView = { txHash: string; note: DecisionNote };
 
 export const LOVELACE = 1_000_000n;
 
-/** "1,234.5 ADA" from lovelace. */
-export function ada(lovelace: string | bigint, opts: { unit?: boolean; digits?: number } = {}): string {
+/**
+ * A campaign's currency for display: its Mesh unit ("lovelace" for ADA) and
+ * ticker. ADA and the stablecoins Tranche offers all have 6 decimals.
+ */
+export type CurrencyView = { unit: string; ticker: string };
+
+export const ADA_VIEW: CurrencyView = { unit: "lovelace", ticker: "ADA" };
+
+/**
+ * The ticker of a native token: its asset name as text, without a CIP-67
+ * label prefix (USDM's name is the label 333 prefix then "USDM").
+ */
+export function tickerOf(assetNameHex: string): string {
+  let hex = assetNameHex;
+  if (/^0[0-9a-f]{6}0$/.test(hex.slice(0, 8)) && hex.length > 8) hex = hex.slice(8);
+  const bytes = hex.match(/../g)?.map((b) => parseInt(b, 16)) ?? [];
+  const text = String.fromCharCode(...bytes);
+  return bytes.length > 0 && /^[\x21-\x7e]{1,16}$/.test(text) ? text : "tokens";
+}
+
+export function currencyView(c: { policyId: string; assetName: string }): CurrencyView {
+  return c.policyId === "" ? ADA_VIEW : { unit: c.policyId + c.assetName, ticker: tickerOf(c.assetName) };
+}
+
+/** An amount in a campaign's own currency: "1,234.5 tUSDM". */
+export function money(
+  c: { currency?: CurrencyView },
+  amount: string | bigint,
+  opts: { unit?: boolean; digits?: number } = {},
+): string {
+  return ada(amount, { ...opts, ticker: (c.currency ?? ADA_VIEW).ticker });
+}
+
+/** "1,234.5 ADA" from lovelace (or from any 6-decimal amount, with `ticker`). */
+export function ada(
+  lovelace: string | bigint,
+  opts: { unit?: boolean; digits?: number; ticker?: string } = {},
+): string {
   const l = typeof lovelace === "bigint" ? lovelace : BigInt(lovelace || "0");
   const digits = opts.digits ?? 2;
   const neg = l < 0n;
@@ -72,7 +110,7 @@ export function ada(lovelace: string | bigint, opts: { unit?: boolean; digits?: 
   }
   const wholeStr = w.toLocaleString("en-US");
   const fracStr = f > 0 ? "." + String(f).padStart(digits, "0").replace(/0+$/, "") : "";
-  return `${neg ? "−" : ""}${wholeStr}${fracStr}${opts.unit === false ? "" : " ADA"}`;
+  return `${neg ? "−" : ""}${wholeStr}${fracStr}${opts.unit === false ? "" : ` ${opts.ticker ?? "ADA"}`}`;
 }
 
 /** Lovelace from what a person typed ("100", "12.5", "1,000"); null if not a number. */

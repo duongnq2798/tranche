@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { type CampaignView, ada, percentRaised, phaseOf, relTime, titleOf } from "@/lib/view";
+import { type CampaignView, money, percentRaised, phaseOf, relTime, titleOf } from "@/lib/view";
 
 import { coverFor } from "@/lib/covers";
 
@@ -31,7 +31,7 @@ export function CampaignCard({ c, now, example = false }: { c: CampaignView; now
       <TrancheBar campaign={c} small />
       <div className="meta">
         <span>
-          <b className="num">{ada(c.raised)}</b> of {ada(c.goal)} · {percentRaised(c)}%
+          <b className="num">{money(c, c.raised)}</b> of {money(c, c.goal)} · {percentRaised(c)}%
         </span>
         {when && <span>{when}</span>}
       </div>

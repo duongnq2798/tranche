@@ -10,6 +10,7 @@ export const EXAMPLE: CampaignView = {
   creatorAddress: "",
   creatorKey: "",
   reviewer: { kind: "key", hash: "" },
+  currency: { unit: "lovelace", ticker: "ADA" },
   goal: "10000000000",
   raised: "6200000000",
   released: "0",

@@ -41,13 +41,34 @@ export type Status =
   | { kind: "failed" }
   | { kind: "completed" };
 
-/** The terms and state of one campaign. Lovelace amounts are bigint. */
+/**
+ * The asset a campaign raises, pays out and refunds in: ADA (both fields
+ * empty) or one native token, such as a stablecoin. Hex strings.
+ */
+export type Currency = { policyId: string; assetName: string };
+
+export const ADA: Currency = { policyId: "", assetName: "" };
+
+export const isAda = (c: Currency): boolean => c.policyId === "";
+
+/** The Mesh asset unit of a currency: "lovelace", or policy id + asset name. */
+export const unitOf = (c: Currency): string => (isAda(c) ? "lovelace" : c.policyId + c.assetName);
+
+/** The currency a Mesh asset unit names. */
+export function currencyOfUnit(unit: string): Currency {
+  if (unit === "lovelace" || unit === "") return ADA;
+  if (!/^[0-9a-f]{56}([0-9a-f]{2}){0,32}$/.test(unit)) throw new Error(`not an asset unit: ${unit}`);
+  return { policyId: unit.slice(0, 56), assetName: unit.slice(56) };
+}
+
+/** The terms and state of one campaign. Amounts are bigint, in the smallest unit of `currency`. */
 export type CampaignDatum = {
   campaignId: string;
   creator: Credential;
   /** Bech32 address of the creator. */
   creatorAddress: string;
   reviewer: Reviewer;
+  currency: Currency;
   goal: bigint;
   /** End of fundraising, POSIX ms. */
   deadline: number;
@@ -157,6 +178,8 @@ export function campaignDatumToData(d: CampaignDatum): Data {
       credentialToData(d.creator),
       addressToData(d.creatorAddress),
       reviewerToData(d.reviewer),
+      d.currency.policyId,
+      d.currency.assetName,
       d.goal,
       BigInt(d.deadline),
       d.milestones.map(milestoneToData),
@@ -300,8 +323,11 @@ export type TrancheDatum =
 export function decodeTrancheDatum(cbor: string, networkId: number): TrancheDatum {
   const outer = constr(deserializeDatum<Json>(cbor), "a TrancheDatum");
   const inner = constr(outer.fields[0], "a datum record");
-  const f = inner.fields;
+  let f = inner.fields;
   if (outer.index === 0) {
+    // A campaign launched before campaigns chose a currency has 15 fields and
+    // raises ADA: read it as if the two currency fields were empty.
+    if (f.length === 15) f = [...f.slice(0, 4), { bytes: "" } as Json, { bytes: "" } as Json, ...f.slice(4)];
     return {
       kind: "campaign",
       campaign: {
@@ -309,23 +335,24 @@ export function decodeTrancheDatum(cbor: string, networkId: number): TrancheDatu
         creator: credentialFromJson(f[1]),
         creatorAddress: addressFromJson(f[2], networkId),
         reviewer: reviewerFromJson(f[3]),
-        goal: int(f[4], "goal"),
-        deadline: Number(int(f[5], "deadline")),
-        milestones: list(f[6], "milestones").map((m) => {
+        currency: { policyId: bytes(f[4], "currency_policy"), assetName: bytes(f[5], "currency_name") },
+        goal: int(f[6], "goal"),
+        deadline: Number(int(f[7], "deadline")),
+        milestones: list(f[8], "milestones").map((m) => {
           const ms = constr(m, "a milestone").fields;
           return {
             bps: Number(int(ms[0], "bps")),
             deadline: Number(int(ms[1], "milestone deadline")),
           };
         }),
-        streamMs: Number(int(f[7], "stream_ms")),
-        feeBps: Number(int(f[8], "fee_bps")),
-        feeAddress: addressFromJson(f[9], networkId),
-        raised: int(f[10], "raised"),
-        released: int(f[11], "released"),
-        pool: int(f[12], "pool"),
-        shares: int(f[13], "shares"),
-        status: statusFromJson(f[14]),
+        streamMs: Number(int(f[9], "stream_ms")),
+        feeBps: Number(int(f[10], "fee_bps")),
+        feeAddress: addressFromJson(f[11], networkId),
+        raised: int(f[12], "raised"),
+        released: int(f[13], "released"),
+        pool: int(f[14], "pool"),
+        shares: int(f[15], "shares"),
+        status: statusFromJson(f[16]),
       },
     };
   }

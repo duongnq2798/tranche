@@ -8,7 +8,7 @@ import { PhaseTag, TrancheBar, Untrusted } from "@/components/bits";
 import { Cover } from "@/components/Cover";
 import { explorerAddress, explorerTx } from "@/lib/config";
 import { coverFor } from "@/lib/covers";
-import { ada, approvedCount, dateOf, durationOf, milestoneName, percentRaised, phaseOf, relTime, segmentsOf, selfReviewed, titleOf } from "@/lib/view";
+import { approvedCount, dateOf, durationOf, money, milestoneName, percentRaised, phaseOf, relTime, segmentsOf, selfReviewed, titleOf } from "@/lib/view";
 import { lastDecision, readCampaign, teamKey } from "@/server/campaigns";
 import { committeeConfig, reviewerRecord } from "@/server/history";
 import { network } from "@/server/provider";
@@ -98,13 +98,13 @@ export default async function Project({ params }: Props) {
             <TrancheBar campaign={c} />
             <div className="figures">
               <div className="fig">
-                <b className="num">{ada(c.raised)}</b>
+                <b className="num">{money(c, c.raised)}</b>
                 <span>
-                  of {ada(c.goal)} goal · {percentRaised(c)}%
+                  of {money(c, c.goal)} goal · {percentRaised(c)}%
                 </span>
               </div>
               <div className="fig">
-                <b className="num">{ada(c.released)}</b>
+                <b className="num">{money(c, c.released)}</b>
                 <span>released to the creator</span>
               </div>
               <div className="fig">
@@ -151,7 +151,7 @@ export default async function Project({ params }: Props) {
                           {WORD[s.state] ? ` · ${WORD[s.state]}` : ""}
                         </span>
                       </span>
-                      <b className="num">{ada((BigInt(c.raised === "0" ? c.goal : c.raised) * BigInt(m.bps)) / 10_000n)}</b>
+                      <b className="num">{money(c, (BigInt(c.raised === "0" ? c.goal : c.raised) * BigInt(m.bps)) / 10_000n)}</b>
                     </li>
                   );
                 })}
@@ -260,7 +260,7 @@ export default async function Project({ params }: Props) {
                   </>
                 )}
                 <dt>Held now</dt>
-                <dd className="num">{ada(c.pool)} in the pot</dd>
+                <dd className="num">{money(c, c.pool)} in the pot</dd>
               </dl>
             </details>
           </div>

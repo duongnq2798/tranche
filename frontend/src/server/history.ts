@@ -177,7 +177,16 @@ export async function reviewerDecisionTx(unit: string): Promise<string | null> {
 
 export { reviewerKeyOfView };
 
-/** The history of every campaign ever launched on this deployment, closed ones included. */
+/**
+ * The history of every campaign ever launched on this deployment, closed ones
+ * included, and on the earlier validators it lists.
+ */
+async function deploymentHistories(dep: { policyId: string; earlierPolicyIds: string[] }): Promise<CampaignHistory[]> {
+  const all: CampaignHistory[] = [];
+  for (const policy of [dep.policyId, ...dep.earlierPolicyIds]) all.push(...(await allHistories(policy)));
+  return all;
+}
+
 async function allHistories(policyId: string): Promise<CampaignHistory[]> {
   const prefix = nftName("");
   const units = (await policyUnits(policyId)).filter((u) => u.slice(56).startsWith(prefix));
@@ -200,7 +209,7 @@ export async function reviewerRecord(reviewer: ReviewerView): Promise<ReviewerRe
   const dep = deployment();
   if (!dep) return null;
   try {
-    return tallyReviewers(await allHistories(dep.policyId)).get(reviewerKeyOfView(reviewer))?.record ?? emptyRecord();
+    return tallyReviewers(await deploymentHistories(dep)).get(reviewerKeyOfView(reviewer))?.record ?? emptyRecord();
   } catch {
     return null;
   }
@@ -211,7 +220,7 @@ export async function reviewerBoard(): Promise<ReviewerTally[] | null> {
   const dep = deployment();
   if (!dep) return null;
   try {
-    return rankReviewers(tallyReviewers(await allHistories(dep.policyId)).values());
+    return rankReviewers(tallyReviewers(await deploymentHistories(dep)).values());
   } catch {
     return null;
   }

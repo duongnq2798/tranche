@@ -134,6 +134,8 @@ fn terms() -> CampaignDatum {
     creator: VerificationKey(creator_key),
     creator_address: key_address(creator_key),
     reviewer: key_reviewer(),
+    currency_policy: #"",
+    currency_name: #"",
     goal: 100 * ada,
     deadline,
     milestones: [
@@ -164,11 +166,19 @@ fn campaign_ref() -> OutputReference {
   ref(#"cc", 0)
 }
 
+/// The campaign UTxO: the ADA reserve, the NFT and the pool, held in the
+/// campaign's currency.
 fn campaign_output(d: CampaignDatum) -> Output {
   let datum: Data = Campaign(d)
+  let value =
+    if d.currency_policy == #"" {
+      campaign_value(reserve + d.pool)
+    } else {
+      campaign_value(reserve) |> add(d.currency_policy, d.currency_name, d.pool)
+    }
   Output {
     address: script_address(),
-    value: campaign_value(reserve + d.pool),
+    value: value,
     datum: InlineDatum(datum),
     reference_script: None,
   }
@@ -1751,4 +1761,259 @@ test prop_launch_respects_the_fee_cap(fee_bps via any_fee()) {
       reference_inputs: [settings_input_with(params(False, fee_bps))],
     }
   launch(tx) == ( fee_bps <= logic.max_fee_bps )
+}
+
+// ------------------------------------------------- a campaign in a stablecoin
+//
+// The same rules hold when a campaign raises a native token (here a 6-decimal
+// test dollar): every amount counts in that token, and the ADA that outputs
+// need to exist is never mistaken for it.
+
+const usd_policy = #"5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d"
+
+const usd_name = "tUSDM"
+
+/// One dollar in the token's smallest unit.
+const usd = 1_000_000
+
+fn usd_terms() -> CampaignDatum {
+  CampaignDatum {
+    ..terms(),
+    currency_policy: usd_policy,
+    currency_name: usd_name,
+    goal: 100 * usd,
+  }
+}
+
+fn usd_funded(raised: Int, status) -> CampaignDatum {
+  CampaignDatum { ..usd_terms(), raised, pool: raised, shares: raised, status }
+}
+
+/// A pledge order of `amount` dollars plus its 2 ADA deposit.
+fn usd_pledge_input(key: ByteArray, amount: Int, index: Int) -> Input {
+  let datum: Data = Pledge(pledge_datum(key, amount))
+  Input {
+    output_reference: ref(#"bb", index),
+    output: Output {
+      address: script_address(),
+      value: from_lovelace(2 * ada) |> add(usd_policy, usd_name, amount),
+      datum: InlineDatum(datum),
+      reference_script: None,
+    },
+  }
+}
+
+fn usd_output(addr: Address, lovelace: Int, amount: Int) -> Output {
+  Output {
+    address: addr,
+    value: from_lovelace(lovelace) |> add(usd_policy, usd_name, amount),
+    datum: transaction.NoDatum,
+    reference_script: None,
+  }
+}
+
+test usd_launch_ok() {
+  launch(launch_tx(usd_terms()))
+}
+
+test launch_fails_with_its_own_share_policy_as_currency() fail {
+  launch(
+    launch_tx(
+      CampaignDatum { ..usd_terms(), currency_policy: policy, currency_name: shares() },
+    ),
+  )
+}
+
+test launch_fails_with_ada_policy_and_a_token_name() fail {
+  launch(launch_tx(CampaignDatum { ..terms(), currency_name: "ADA" }))
+}
+
+fn usd_batch_tx(a: Input, b: Input) -> Transaction {
+  Transaction {
+    ..placeholder,
+    inputs: [campaign_input(usd_terms()), a, b],
+    reference_inputs: [settings_input(False)],
+    outputs: [
+      campaign_output(
+        CampaignDatum {
+          ..usd_terms(),
+          raised: 70 * usd,
+          pool: 70 * usd,
+          shares: 70 * usd,
+        },
+      ),
+      share_output(backer_a, 30 * usd),
+      share_output(backer_b, 40 * usd),
+    ],
+    mint: from_asset(policy, shares(), 70 * usd),
+    validity_range: interval.between(0, deadline),
+  }
+}
+
+test usd_batch_ok() {
+  let tx =
+    usd_batch_tx(
+      usd_pledge_input(backer_a, 30 * usd, 1),
+      usd_pledge_input(backer_b, 40 * usd, 2),
+    )
+  run_spend(usd_terms(), batch_redeemer(), tx) && run_mint(Follow, tx)
+}
+
+test usd_batch_fails_when_an_order_holds_ada_instead_of_dollars() fail {
+  // The order says 30 dollars but holds 30 ADA: lovelace is not the currency.
+  let tx =
+    usd_batch_tx(
+      pledge_input(backer_a, 30 * usd, 1),
+      usd_pledge_input(backer_b, 40 * usd, 2),
+    )
+  run_spend(usd_terms(), batch_redeemer(), tx)
+}
+
+test usd_batch_fails_when_the_campaign_keeps_ada_instead_of_dollars() fail {
+  let before = usd_terms()
+  let after =
+    CampaignDatum { ..before, raised: 70 * usd, pool: 70 * usd, shares: 70 * usd }
+  let datum: Data = Campaign(after)
+  let tx =
+    Transaction {
+      ..usd_batch_tx(
+        usd_pledge_input(backer_a, 30 * usd, 1),
+        usd_pledge_input(backer_b, 40 * usd, 2),
+      ),
+      outputs: [
+        Output {
+          address: script_address(),
+          value: campaign_value(reserve + 70 * ada),
+          datum: InlineDatum(datum),
+          reference_script: None,
+        },
+        share_output(backer_a, 30 * usd),
+        share_output(backer_b, 40 * usd),
+      ],
+    }
+  run_spend(before, batch_redeemer(), tx)
+}
+
+fn usd_vesting_output(vest_value) -> Output {
+  let datum: Data =
+    VestingDatum {
+      beneficiary: VerificationKey(creator_key),
+      locker: VerificationKey(creator_key),
+      vesting: [VestedAsset { policy: usd_policy, name: usd_name, total: 39_200_000 }],
+      start_time: approve_at,
+      end_time: approve_at + stream,
+      recovery_time: approve_at + stream + 1,
+    }
+  Output {
+    address: address.from_script(vesting_hash),
+    value: vest_value,
+    datum: InlineDatum(datum),
+    reference_script: None,
+  }
+}
+
+/// Approve milestone 0 of a 100 dollar campaign: a 40 dollar tranche, 2% fee,
+/// with the min-UTxO ADA of the new outputs paid by whoever builds it.
+fn usd_approve_tx(vest: Output, fee: Output) -> Transaction {
+  let before = usd_funded(100 * usd, Active { next: 0 })
+  Transaction {
+    ..placeholder,
+    inputs: [campaign_input(before)],
+    reference_inputs: [settings_input(False)],
+    outputs: [
+      campaign_output(
+        CampaignDatum {
+          ..before,
+          released: 40 * usd,
+          pool: 60 * usd,
+          status: Active { next: 1 },
+        },
+      ),
+      vest,
+      fee,
+    ],
+    extra_signatories: [reviewer_key],
+    validity_range: interval.between(approve_at, approve_at + 1_000),
+  }
+}
+
+fn usd_approve(tx: Transaction) -> Bool {
+  run_spend(usd_funded(100 * usd, Active { next: 0 }), approve_redeemer(), tx)
+}
+
+test usd_approve_ok() {
+  usd_approve(
+    usd_approve_tx(
+      usd_vesting_output(from_lovelace(1_500_000) |> add(usd_policy, usd_name, 39_200_000)),
+      usd_output(key_address(fee_key), 1_200_000, 800_000),
+    ),
+  )
+}
+
+test usd_approve_fails_when_the_tranche_streams_ada_instead_of_dollars() fail {
+  usd_approve(
+    usd_approve_tx(
+      usd_vesting_output(from_lovelace(39_200_000)),
+      usd_output(key_address(fee_key), 1_200_000, 800_000),
+    ),
+  )
+}
+
+test usd_approve_fails_when_the_stream_holds_another_token_too() fail {
+  usd_approve(
+    usd_approve_tx(
+      usd_vesting_output(
+        from_lovelace(1_500_000)
+          |> add(usd_policy, usd_name, 39_200_000)
+          |> add(wallet_policy, "x", 1),
+      ),
+      usd_output(key_address(fee_key), 1_200_000, 800_000),
+    ),
+  )
+}
+
+test usd_approve_fails_when_the_fee_is_paid_in_ada() fail {
+  usd_approve(
+    usd_approve_tx(
+      usd_vesting_output(from_lovelace(1_500_000) |> add(usd_policy, usd_name, 39_200_000)),
+      plain_output(key_address(fee_key), 800_000),
+    ),
+  )
+}
+
+test usd_refund_pro_rata_ok() {
+  let before = usd_funded(100 * usd, Failed)
+  let tx =
+    Transaction {
+      ..placeholder,
+      inputs: [campaign_input(before)],
+      outputs: [
+        campaign_output(
+          CampaignDatum { ..before, pool: 75 * usd, shares: 75 * usd },
+        ),
+      ],
+      mint: from_asset(policy, shares(), -25 * usd),
+    }
+  run_spend(before, Refund { out: 0 }, tx) && run_mint(Follow, tx)
+}
+
+test usd_refund_fails_when_no_dollars_leave() fail {
+  let before = usd_funded(100 * usd, Failed)
+  let after = CampaignDatum { ..before, pool: 75 * usd, shares: 75 * usd }
+  let datum: Data = Campaign(after)
+  let tx =
+    Transaction {
+      ..placeholder,
+      inputs: [campaign_input(before)],
+      outputs: [
+        Output {
+          address: script_address(),
+          value: campaign_value(reserve) |> add(usd_policy, usd_name, 100 * usd),
+          datum: InlineDatum(datum),
+          reference_script: None,
+        },
+      ],
+      mint: from_asset(policy, shares(), -25 * usd),
+    }
+  run_spend(before, Refund { out: 0 }, tx)
 }

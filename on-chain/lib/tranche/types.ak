@@ -46,7 +46,12 @@ pub type CampaignDatum {
   creator: Credential,
   creator_address: Address,
   reviewer: Reviewer,
-  /// Lovelace the campaign must raise by `deadline` to become active.
+  /// The asset the campaign raises, pays out and refunds in, fixed at launch:
+  /// ADA (`""`, `""`) or one native token such as a stablecoin. Every amount
+  /// below counts in its smallest unit.
+  currency_policy: PolicyId,
+  currency_name: AssetName,
+  /// Amount the campaign must raise by `deadline` to become active.
   goal: Int,
   /// End of fundraising (POSIX ms).
   deadline: Int,
@@ -59,11 +64,11 @@ pub type CampaignDatum {
   fee_bps: Int,
   /// Where that fee goes, copied from Settings at launch.
   fee_address: Address,
-  /// Lovelace pledged and folded in (only grows while fundraising).
+  /// Amount pledged and folded in (only grows while fundraising).
   raised: Int,
-  /// Lovelace released to milestones so far (fees included).
+  /// Amount released to milestones so far (fees included).
   released: Int,
-  /// Lovelace still held for backers: `raised - released - refunded`.
+  /// Amount still held for backers: `raised - released - refunded`.
   pool: Int,
   /// Share tokens outstanding (`"s" ++ campaign_id`).
   shares: Int,
@@ -71,8 +76,8 @@ pub type CampaignDatum {
 }
 
 /// A backer's pledge order, waiting to be batched into its campaign. The UTxO
-/// holds at least `amount` lovelace; whatever is above `amount` returns to the
-/// backer together with the share tokens.
+/// holds at least `amount` of the campaign's currency; whatever else it holds
+/// (the ADA deposit included) returns to the backer with the share tokens.
 pub type PledgeDatum {
   campaign_id: ByteArray,
   /// May cancel the order while it is not yet batched.
@@ -138,6 +143,7 @@ pub type TrancheParams {
   fee_bps: Int,
   fee_address: Address,
   max_milestones: Int,
-  /// Smallest pledge a batch accepts (lovelace).
+  /// Smallest pledge a batch accepts, in the smallest unit of the campaign's
+  /// currency (lovelace for ADA, micro-dollars for a 6-decimal stablecoin).
   min_pledge: Int,
 }

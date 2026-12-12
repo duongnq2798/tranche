@@ -16,7 +16,7 @@ import {
 } from "tranche-off-chain";
 import { resolvePlutusScriptAddress } from "@meshsdk/core";
 
-import type { CampaignView, DecisionView } from "@/lib/view";
+import { type CampaignView, currencyView, type DecisionView } from "@/lib/view";
 
 import { chain, NETWORK_ID, settingsDeployment } from "./provider";
 
@@ -27,6 +27,8 @@ export type Deployment = {
   policyId: string;
   vestingHash: string;
   scriptRef: { txHash: string; outputIndex: number } | null;
+  /** Earlier Tranche policies on this Settings instance: read for reviewer records only. */
+  earlierPolicyIds: string[];
 };
 
 let deploymentCache: Deployment | null | undefined;
@@ -55,6 +57,7 @@ export function deployment(): Deployment | null {
     policyId,
     vestingHash,
     scriptRef: d.trancheScriptRef ?? null,
+    earlierPolicyIds: (d.earlierPolicyIds ?? []).filter((p) => /^[0-9a-f]{56}$/.test(p) && p !== policyId),
   };
   return deploymentCache;
 }
@@ -71,6 +74,7 @@ function toView(d: CampaignDatum, utxo: { txHash: string; outputIndex: number })
     creatorAddress: d.creatorAddress,
     creatorKey: d.creator.hash,
     reviewer,
+    currency: currencyView(d.currency),
     goal: d.goal.toString(),
     raised: d.raised.toString(),
     released: d.released.toString(),

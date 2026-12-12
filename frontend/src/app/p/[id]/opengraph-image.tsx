@@ -1,4 +1,4 @@
-import { ada, approvedCount, PHASE_LABEL, percentRaised, phaseOf, segmentsOf, titleOf } from "@/lib/view";
+import { approvedCount, money, PHASE_LABEL, percentRaised, phaseOf, segmentsOf, titleOf } from "@/lib/view";
 import { readCampaign } from "@/server/campaigns";
 
 import { card, OG_SIZE, OG_TYPE, type Seg } from "../../_og/card";
@@ -28,8 +28,8 @@ export default async function Image({ params }: { params: Promise<{ id: string }
     eyebrow: PHASE_LABEL[phase],
     title: titleOf(c),
     line: collecting
-      ? `${ada(c.raised, { digits: 0 })} of ${ada(c.goal, { digits: 0 })} · ${n} milestones · ${reviewer.toLowerCase()}`
-      : `${paid} of ${n} milestones approved · ${ada(c.released, { digits: 0 })} released · ${reviewer.toLowerCase()}`,
+      ? `${money(c, c.raised, { digits: 0 })} of ${money(c, c.goal, { digits: 0 })} · ${n} milestones · ${reviewer.toLowerCase()}`
+      : `${paid} of ${n} milestones approved · ${money(c, c.released, { digits: 0 })} released · ${reviewer.toLowerCase()}`,
     segs,
     stat: collecting
       ? { value: `${Math.min(999, Math.round(percentRaised(c)))}%`, label: "of the goal" }

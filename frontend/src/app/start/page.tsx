@@ -3,6 +3,8 @@ import { CONTENT_LIMITS, DEFAULT_PARAMS, DEFAULT_RESERVE } from "tranche-off-cha
 
 import { Landscape } from "@/components/bits";
 import { StartForm } from "@/components/StartForm";
+import { stablecoinsOn } from "@/lib/config";
+import { publicConfig } from "@/server/public-config";
 
 export const metadata: Metadata = { title: "Start a project" };
 
@@ -18,7 +20,12 @@ export default function Start() {
       </header>
       <div className="app-main">
         <div className="wrap">
-          <StartForm limits={{ ...CONTENT_LIMITS }} reserve={DEFAULT_RESERVE.toString()} feeBps={DEFAULT_PARAMS.feeBps} />
+          <StartForm
+            limits={{ ...CONTENT_LIMITS }}
+            reserve={DEFAULT_RESERVE.toString()}
+            feeBps={DEFAULT_PARAMS.feeBps}
+            stablecoins={stablecoinsOn(publicConfig().network)}
+          />
         </div>
       </div>
     </main>

@@ -98,4 +98,28 @@ describe("isBatchable", () => {
     expect(isBatchable(order(1_000_000n, 5_000_000n), MIN)).toBe(false);
     expect(isBatchable(order(10_000_000n, 12_000_000n, [{ unit: "ff".repeat(28) + "6a756e6b", quantity: "1" }]), MIN)).toBe(false);
   });
+  describe("for a campaign raising a token", () => {
+    const usd = { policyId: "5d".repeat(28), assetName: "7455534d" };
+    const unit = usd.policyId + usd.assetName;
+    const dollars = (n: bigint) => [{ unit, quantity: String(n) }];
+
+    it("takes the pledge in the token with its deposit in ADA", () => {
+      expect(isBatchable(order(10_000_000n, DEFAULT_PLEDGE_DEPOSIT, dollars(10_000_000n)), MIN, usd)).toBe(true);
+    });
+
+    it("leaves out an order that holds ADA where the token should be", () => {
+      expect(isBatchable(order(10_000_000n, 10_000_000n + DEFAULT_PLEDGE_DEPOSIT), MIN, usd)).toBe(false);
+      expect(isBatchable(order(10_000_000n, DEFAULT_PLEDGE_DEPOSIT, dollars(9_999_999n)), MIN, usd)).toBe(false);
+    });
+
+    it("leaves out an order with no deposit or with a third asset", () => {
+      expect(isBatchable(order(10_000_000n, MIN_PLEDGE_DEPOSIT - 1n, dollars(10_000_000n)), MIN, usd)).toBe(false);
+      const junk = { unit: "ff".repeat(28) + "6a756e6b", quantity: "1" };
+      expect(isBatchable(order(10_000_000n, DEFAULT_PLEDGE_DEPOSIT, [...dollars(10_000_000n), junk]), MIN, usd)).toBe(false);
+    });
+
+    it("leaves out a token order for an ADA campaign", () => {
+      expect(isBatchable(order(10_000_000n, DEFAULT_PLEDGE_DEPOSIT, dollars(10_000_000n)), MIN)).toBe(false);
+    });
+  });
 });

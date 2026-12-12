@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { ada, approvedCount, type CampaignView, durationOf, parseAda, phaseOf, refundOf, segmentsOf, selfReviewed, splitPledge } from "./view";
+import { ADA_VIEW, ada, approvedCount, type CampaignView, currencyView, durationOf, money, parseAda, tickerOf, phaseOf, refundOf, segmentsOf, selfReviewed, splitPledge } from "./view";
 
 const base: CampaignView = {
   id: "ab".repeat(28),
   creatorAddress: "addr_test1...",
   creatorKey: "cd".repeat(28),
   reviewer: { kind: "key", hash: "ef".repeat(28) },
+  currency: { unit: "lovelace", ticker: "ADA" },
   goal: "10000000000",
   raised: "6200000000",
   released: "0",
@@ -104,5 +105,21 @@ describe("phases and money", () => {
     expect(durationOf(6 * 3_600_000)).toBe("6 hours");
     expect(durationOf(3 * 60_000)).toBe("3 minutes");
     expect(durationOf(1_000)).toBe("1 minute");
+  });
+});
+
+describe("currencies", () => {
+  it("names a token by its asset name, without a CIP-67 label", () => {
+    expect(tickerOf("7455534d")).toBe("tUSM");
+    expect(tickerOf("0014df105553444d")).toBe("USDM");
+    expect(tickerOf("00ff")).toBe("tokens");
+  });
+
+  it("formats an amount in the campaign's own currency", () => {
+    const usd = { currency: currencyView({ policyId: "5d".repeat(28), assetName: "0014df10745553444d" }) };
+    expect(usd.currency).toEqual({ unit: "5d".repeat(28) + "0014df10745553444d", ticker: "tUSDM" });
+    expect(money(usd, 1_250_500_000n)).toBe("1,250.5 tUSDM");
+    expect(money({ currency: ADA_VIEW }, "2000000")).toBe("2 ADA");
+    expect(currencyView({ policyId: "", assetName: "" })).toBe(ADA_VIEW);
   });
 });

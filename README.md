@@ -14,7 +14,7 @@
 
 # Tranche
 
-**Back the work, not the promise.** Tranche is crowdfunding where the money is paid out one milestone at a time. Backers' ADA stays in a Cardano smart contract. The creator receives each part only after a reviewer, named before anyone pledges, approves that milestone. If the goal is missed, a milestone is rejected, or a review is late, every backer takes back their share of what was not paid.
+**Back the work, not the promise.** Tranche is crowdfunding where the money is paid out one milestone at a time. Backers' money, in ADA or in a dollar stablecoin such as USDM, stays in a Cardano smart contract. The creator receives each part only after a reviewer, named before anyone pledges, approves that milestone. If the goal is missed, a milestone is rejected, or a review is late, every backer takes back their share of what was not paid.
 
 **Try it:** https://tranche-bay.vercel.app (Cardano preprod, test ADA only)
 
@@ -45,6 +45,14 @@ Tranche puts the rules in the contract instead:
 - a reviewer who disappears can only end a project, never trap the money;
 - refunds need nobody's permission;
 - the fee (1% of each approved payout) is fixed per project and capped at 5% by the contract. A project that fails pays nothing.
+
+### Raise in dollars, release by milestone
+
+A creator picks the project's currency at launch: ADA, or a native token such as a dollar stablecoin. Pledges, payouts, the fee and refunds all move in that currency, so a goal of 2,000 dollars is still 2,000 dollars when ADA's price moves, and a backer who takes money back gets dollars back. On preprod the app offers tUSDM, Moneta's test USDM. The contract does not name any token: it holds whichever one the campaign chose, and every check counts that token and never confuses it with the ADA that outputs need in order to exist ([the rules](spec/tranche.md#invariants), 12 contract tests, and a devnet campaign run end to end in a test dollar).
+
+### Why now
+
+Cardano already spends its own treasury this way. Since 2025 Intersect has paid treasury-funded vendors through smart contracts built by Sundae Labs: funds are released milestone by milestone, an oversight committee can stop a milestone when a vendor does not deliver, and money left unused goes back when the contract expires ([Intersect](https://docs.intersectmbo.org/cardano-facilitation-services/cardano-budget/intersect-administration-services/2025-treasury-withdrawal-smart-contracts), [the first vendor contract](https://intersectmbo.org/news/smart-contracts-in-action-the-first-vendor-contract-goes-on-chain)). Tranche gives anyone raising from the public the same discipline, with a reviewer they name themselves and refunds that need nobody's permission.
 
 ## How it works
 

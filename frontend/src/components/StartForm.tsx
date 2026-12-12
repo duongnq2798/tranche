@@ -11,7 +11,7 @@ import { useTx } from "@/lib/client/tx";
 import { useWallet } from "@/lib/client/wallet";
 import { COVERS, type CoverName } from "@/lib/covers";
 import { checkDraft, type Draft, endOfDay, MAX_MEMBERS } from "@/lib/terms";
-import { ada, type CampaignView, dateOf, parseAda } from "@/lib/view";
+import { ada, type CampaignView, dateOf, money, parseAda } from "@/lib/view";
 
 import { ConnectInline } from "./actions/Connect";
 import { TrancheBar } from "./bits";
@@ -44,11 +44,27 @@ function initial(): Draft {
   };
 }
 
-export function StartForm({ limits, reserve, feeBps }: { limits: Limits; reserve: string; feeBps: number }) {
+type Stablecoin = { unit: string; ticker: string; about: string };
+
+export function StartForm({
+  limits,
+  reserve,
+  feeBps,
+  stablecoins = [],
+}: {
+  limits: Limits;
+  reserve: string;
+  feeBps: number;
+  stablecoins?: Stablecoin[];
+}) {
   const w = useWallet();
   const [d, setD] = useState<Draft>(initial);
   const [tried, setTried] = useState(false);
   const [cover, setCover] = useState<CoverName>("trail");
+  /** "lovelace" for ADA, else a stablecoin's unit. */
+  const [unit, setUnit] = useState("lovelace");
+  const coin = stablecoins.find((s) => s.unit === unit);
+  const ticker = coin?.ticker ?? "ADA";
   const [launched, setLaunched] = useState<string | null>(null);
   /** Which of the launch's transactions is in flight, when a committee needs its own first. */
   const [stage, setStage] = useState<"committee" | "project" | null>(null);
@@ -66,6 +82,7 @@ export function StartForm({ limits, reserve, feeBps }: { limits: Limits; reserve
     creatorAddress: "",
     creatorKey: "",
     reviewer: { kind: "key", hash: "" },
+    currency: { unit, ticker },
     goal: (parseAda(d.goal) ?? 0n).toString(),
     raised: "0",
     released: "0",
@@ -124,7 +141,9 @@ export function StartForm({ limits, reserve, feeBps }: { limits: Limits; reserve
     setStage(d.reviewerKind === "committee" ? "project" : null);
     await run(async () => {
       const k = await w.contract();
+      const { currencyOfUnit } = await import("tranche-off-chain");
       const { built, campaignId } = await k.launch({
+        currency: currencyOfUnit(unit),
         goal: terms.goal,
         deadline: terms.deadline,
         streamMs: terms.streamMs,
@@ -195,12 +214,30 @@ export function StartForm({ limits, reserve, feeBps }: { limits: Limits; reserve
           <h2 className="serif" style={{ fontSize: 28, margin: "0 0 16px" }}>
             2. The money plan
           </h2>
+          {stablecoins.length > 0 && (
+            <fieldset className="field coin-pick">
+              <legend>Raise in</legend>
+              <div>
+                {[{ unit: "lovelace", ticker: "ADA", about: "Cardano's own currency" }, ...stablecoins].map((s) => (
+                  <label key={s.unit} className={unit === s.unit ? "on" : undefined}>
+                    <input type="radio" name="currency" value={s.unit} checked={unit === s.unit} onChange={() => setUnit(s.unit)} />
+                    <b>{s.ticker}</b>
+                    <span>{s.about}</span>
+                  </label>
+                ))}
+              </div>
+              <small>
+                Backers pledge, you are paid, and refunds go back in this currency. A dollar stablecoin keeps the goal steady while
+                ADA&apos;s price moves.
+              </small>
+            </fieldset>
+          )}
           <div className="pair">
             <label className="field">
               <span>Goal</span>
               <div className="amount" style={{ height: 46 }}>
                 <input inputMode="decimal" value={d.goal} onChange={(e) => set("goal", e.target.value)} aria-invalid={!!err("goal")} style={{ fontSize: 18 }} />
-                <span>ADA</span>
+                <span>{ticker}</span>
               </div>
               {err("goal") && <small style={{ color: "var(--danger)" }}>{err("goal")}</small>}
             </label>
@@ -378,7 +415,7 @@ export function StartForm({ limits, reserve, feeBps }: { limits: Limits; reserve
           <ul className="rows">
             <li>
               <span>Goal</span>
-              <b className="num">{ada(preview.goal)}</b>
+              <b className="num">{money(preview, preview.goal)}</b>
             </li>
             <li>
               <span>Collection closes</span>
