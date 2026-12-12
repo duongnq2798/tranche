@@ -1,8 +1,11 @@
+import Image from "next/image";
 import Link from "next/link";
 import { DEFAULT_PARAMS, DEFAULT_PLEDGE_DEPOSIT } from "tranche-off-chain";
 
 import { Landscape } from "@/components/bits";
 import { Demo } from "@/components/landing/Demo";
+import { KindsReel } from "@/components/landing/KindsReel";
+import { PhotoProof } from "@/components/landing/PhotoProof";
 import { Story } from "@/components/landing/Story";
 import { EXAMPLE } from "@/lib/example";
 import { ada, milestoneName, splitPledge } from "@/lib/view";
@@ -79,6 +82,8 @@ export default function Home() {
 
       <Story feeBps={fee} />
 
+      <PhotoProof />
+
       <section className="band" aria-labelledby="band-title">
         <div className="wrap band-grid">
           <div>
@@ -118,6 +123,9 @@ export default function Home() {
           <p className="lead">Backers, creators and reviewers each get a screen made for their part.</p>
           <div className="who-grid">
             <div className="who-card">
+              <div className="who-photo">
+                <Image src="/img/backer.webp" alt="A woman at a table with a mug, checking her phone" fill sizes="(max-width: 900px) 100vw, 360px" style={{ objectFit: "cover", objectPosition: "50% 35%" }} />
+              </div>
               <h3>Backers</h3>
               <p>See your pledges, what was paid, and what you can take back.</p>
               <div className="mac" aria-hidden="true">
@@ -144,6 +152,9 @@ export default function Home() {
               </div>
             </div>
             <div className="who-card">
+              <div className="who-photo">
+                <Image src="/img/creator.webp" alt="A woodworker drilling a board at his workbench" fill sizes="(max-width: 900px) 100vw, 360px" style={{ objectFit: "cover", objectPosition: "50% 40%" }} />
+              </div>
               <h3>Creators</h3>
               <p>Raise with a clear plan. Get paid as you deliver.</p>
               <div className="mac" aria-hidden="true">
@@ -170,6 +181,9 @@ export default function Home() {
               </div>
             </div>
             <div className="who-card">
+              <div className="who-photo">
+                <Image src="/img/reviewer.webp" alt="A woman at a desk reading a printed document" fill sizes="(max-width: 900px) 100vw, 360px" style={{ objectFit: "cover", objectPosition: "40% 35%" }} />
+              </div>
               <h3>Reviewers</h3>
               <p>Check the evidence. Approve or reject. Every decision is on the record.</p>
               <div className="mac" aria-hidden="true">
@@ -200,14 +214,20 @@ export default function Home() {
       </section>
 
       <section className="kinds" aria-labelledby="kinds-title">
-        <h2 className="serif" id="kinds-title">
-          What people fund with milestones
-        </h2>
-        <ul className="chips">
-          {KINDS.map((k) => (
-            <li key={k}>{k}</li>
-          ))}
-        </ul>
+        <div className="wrap kinds-grid">
+          <div>
+            <h2 className="serif" id="kinds-title">
+              What people fund with milestones
+            </h2>
+            <p className="kinds-lede">Any work that can be split into steps someone can check.</p>
+            <ul className="chips">
+              {KINDS.map((k) => (
+                <li key={k}>{k}</li>
+              ))}
+            </ul>
+          </div>
+          <KindsReel />
+        </div>
       </section>
 
       <section className="closing" aria-labelledby="closing-title">

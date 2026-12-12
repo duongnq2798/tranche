@@ -291,6 +291,47 @@ a.sr-only:focus { position: fixed; left: 12px; top: 12px; width: auto; height: a
 .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; max-width: 900px; margin: 0 auto; padding: 0 24px; list-style: none; }
 .chips li { padding: 12px 20px; border-radius: 999px; background: var(--white); box-shadow: 0 0 0 1px rgba(40,30,21,.06); font-size: 15px; color: var(--ink-2); white-space: nowrap; }
 
+/* ---------- Photo proof ---------- */
+.proof-sec { padding: 130px 0 40px; }
+.proof-sec .eyebrow-d { font-size: 13px; color: var(--on-dark-2); margin-bottom: 14px; }
+.proof-sec h2 { font-size: clamp(36px, 4.4vw, 56px); line-height: 1.04; margin: 0 0 14px; max-width: 14ch; text-wrap: balance; }
+.proof-sec .lead { color: var(--on-dark-2); margin: 0 0 56px; max-width: 34rem; }
+.proof-stage { position: relative; padding: 0 0 70px; }
+.proof-photo { position: relative; width: 84%; aspect-ratio: 16 / 10; border-radius: 24px; overflow: hidden; background: var(--night-deep); box-shadow: 0 40px 90px -36px rgba(0,0,0,.75); }
+.proof-cards { position: absolute; inset: 0; pointer-events: none; }
+.proof-card { position: absolute; pointer-events: auto; display: flex; gap: 14px; align-items: flex-start; width: min(390px, 46%); padding: 18px 20px; border-radius: 18px; background: var(--white); color: var(--ink); text-decoration: none; box-shadow: inset 0 0 0 1px var(--hair), 0 30px 60px -30px rgba(0,0,0,.65); transition: transform var(--base, .24s) var(--out); }
+.proof-card:nth-child(1) { right: 0; top: 5%; }
+.proof-card:nth-child(2) { left: -3%; bottom: 0; }
+.proof-card b { display: block; font-weight: 600; font-size: 17px; line-height: 1.3; letter-spacing: -.015em; }
+.proof-body { display: block; margin-top: 4px; font-size: 14.5px; line-height: 1.45; color: var(--ink-2); }
+.proof-link { display: block; margin-top: 8px; font-size: 13.5px; font-weight: 500; color: var(--copper-ink); }
+.proof-icon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; }
+.proof-paid .proof-icon { background: #E3EFE6; color: var(--paid); }
+.proof-back .proof-icon { background: #F6EAD6; color: var(--back); }
+@media (prefers-reduced-motion: no-preference) { .proof-card:hover { transform: translateY(-3px); } }
+
+/* Photos on the who cards: the product window sits over the photo's lower edge. */
+.who-card { display: flex; flex-direction: column; }
+.who-card h3 { order: 1; } .who-card > p { order: 2; min-height: 3.1em; }
+.who-photo { order: 3; position: relative; aspect-ratio: 4 / 3; border-radius: 18px; overflow: hidden; background: var(--night-deep); }
+.who-card .mac { order: 4; position: relative; margin: -64px 16px 0; }
+
+/* Kinds with a moving photo reel */
+.kinds-grid { display: grid; grid-template-columns: minmax(0, 1fr) 460px; gap: 56px; align-items: center; }
+.kinds .kinds-grid h2 { text-align: left; margin: 0 0 12px; max-width: 14ch; text-wrap: balance; }
+.kinds-lede { margin: 0 0 28px; color: var(--ink-2); max-width: 28rem; }
+.kinds .kinds-grid .chips { justify-content: flex-start; padding: 0; margin: 0; }
+.reel { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; height: 520px; overflow: hidden; border-radius: 22px; -webkit-mask-image: linear-gradient(transparent, #000 12%, #000 88%, transparent); mask-image: linear-gradient(transparent, #000 12%, #000 88%, transparent); }
+.reel-col { display: flex; flex-direction: column; gap: 14px; }
+.reel-tile { position: relative; flex: none; margin: 0; aspect-ratio: 3 / 4; border-radius: 16px; overflow: hidden; background: var(--sand); }
+.reel-tile figcaption { position: absolute; left: 10px; bottom: 10px; padding: 5px 10px; border-radius: 999px; background: rgba(255,255,255,.92); color: var(--ink); font-size: 12.5px; font-weight: 500; }
+@media (prefers-reduced-motion: no-preference) {
+  .reel-col { animation: reel-up 48s linear infinite; }
+  .reel-col.rev { animation-direction: reverse; }
+  .reel:hover .reel-col { animation-play-state: paused; }
+}
+@keyframes reel-up { to { transform: translateY(calc(-50% - 7px)); } }
+
 /* ---------- Closing + footer ---------- */
 .closing { position: relative; min-height: 760px; overflow: hidden; text-align: center; }
 .closing-copy { position: relative; z-index: 2; padding-top: 150px; }
@@ -349,7 +390,14 @@ a.sr-only:focus { position: fixed; left: 12px; top: 12px; width: auto; height: a
 
 @media (max-width: 900px) {
   .nav-links { display: none; }
-  .panel.on, .band-grid, .who-grid, .project, .wizard { grid-template-columns: minmax(0, 1fr); }
+  .panel.on, .band-grid, .who-grid, .kinds-grid, .project, .wizard { grid-template-columns: minmax(0, 1fr); }
+  .proof-sec { padding-top: 90px; }
+  .proof-stage { padding: 0; }
+  .proof-photo { width: 100%; }
+  .proof-cards { position: static; display: grid; gap: 12px; margin-top: -40px; padding: 0 12px; }
+  .proof-card { position: relative; width: auto; right: auto; left: auto; top: auto; bottom: auto; }
+  .proof-card:nth-child(1), .proof-card:nth-child(2) { right: auto; left: auto; top: auto; bottom: auto; }
+  .reel { height: 420px; }
   .project aside, .wizard aside { position: static; }
   .story-grid { grid-template-columns: 1fr; gap: 0; }
   .steps { display: none; }
