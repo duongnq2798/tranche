@@ -7,6 +7,7 @@ import {
   type CampaignContent,
   decisionNoteFromMetadata,
   decodeTrancheDatum,
+  currencyOfUnit,
   isBatchable,
   nftName,
   type SettingsRef,
@@ -189,6 +190,7 @@ export async function readCampaigns(): Promise<ReadResult> {
   const networkId = NETWORK_ID[setup.network];
   const campaigns: CampaignView[] = [];
   const pending = new Map<string, bigint[]>();
+  const orders: Parameters<typeof isBatchable>[0][] = [];
   for (const u of utxos) {
     if (!u.output.plutusData) continue;
     let d;
@@ -205,11 +207,18 @@ export async function readCampaigns(): Promise<ReadResult> {
       // Count only orders a batch can fold in: an order's datum can claim any
       // amount, so it must be backed by its own lovelace and deposit. (The
       // minimum pledge is checked again when the batch is built.)
-      if (!isBatchable({ datum: d.pledge, utxo: u }, 0n)) continue;
-      const list = pending.get(d.pledge.campaignId) ?? [];
-      list.push(d.pledge.amount);
-      pending.set(d.pledge.campaignId, list);
+      orders.push({ datum: d.pledge, utxo: u });
     }
+  }
+  // An order counts in its campaign's currency, so match orders once every
+  // campaign is known.
+  const currencyOf = new Map(campaigns.map((c) => [c.id, c.currency]));
+  for (const o of orders) {
+    const cur = currencyOf.get(o.datum.campaignId);
+    if (!cur || !isBatchable(o, 0n, currencyOfUnit(cur.unit))) continue;
+    const list = pending.get(o.datum.campaignId) ?? [];
+    list.push(o.datum.amount);
+    pending.set(o.datum.campaignId, list);
   }
   await Promise.all(
     campaigns.map(async (c) => {

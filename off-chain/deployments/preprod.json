@@ -5,8 +5,11 @@
   },
   "authKeyHash": "4a7cf8a8d18c2a27e226640421c7e39de375dd027d1031ad77746414",
   "applyDelay": 3600000,
+  "earlierPolicyIds": [
+    "b14f8cea422e244d0ca58e0c9465993047bfc3fcda055d908b918d72"
+  ],
   "trancheScriptRef": {
-    "txHash": "58ec58dc7812778f05b611edd1a01684d8c9050275e608a63259ef4a8f7a0202",
+    "txHash": "ff0356605dc0b3ef07b659e182ad29c7dcc7a732a8a5e0785dcc4f1c573fb6be",
     "outputIndex": 0
   }
 }
