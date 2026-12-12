@@ -376,30 +376,29 @@ export class TrancheContract {
 
   /**
    * Share tokens of each campaign held by the wallet, from one read. A browser
-   * wallet can take minutes to show an output someone else sent it (the
-   * keeper's batch pays the shares), so the chain's view of the change address
-   * is read as well and the two are merged, each output counted once. The
-   * wallet still covers its other addresses, and stands alone if the chain
-   * cannot be read.
+   * wallet can lag the chain by minutes in both directions: it may not yet
+   * show an output someone else sent it (the keeper's batch pays the shares),
+   * and it may still show an output that was spent. So the chain's view of the
+   * change address replaces the wallet's view of that address. The wallet
+   * still covers its other addresses, and stands alone if the chain cannot be
+   * read.
    */
   async shareBalances(campaignIds: readonly string[]): Promise<Map<string, bigint>> {
     const { utxos, changeAddress } = await this.builder.readPayer(this.wallet);
-    const seen = new Map<string, Value>();
-    for (const u of utxos) seen.set(`${u.txHash}#${u.outputIndex}`, u.value as Value);
+    let values: Value[];
     try {
-      for (const u of await this.provider.fetchAddressUTxOs(changeAddress)) {
-        const at = `${u.input.txHash}#${u.input.outputIndex}`;
-        if (!seen.has(at)) seen.set(at, valueOf(u));
-      }
+      const atChange = await this.provider.fetchAddressUTxOs(changeAddress);
+      values = [
+        ...atChange.map(valueOf),
+        ...utxos.filter((u) => u.address !== changeAddress).map((u) => u.value as Value),
+      ];
     } catch {
-      // the wallet's own view is the best there is
+      values = utxos.map((u) => u.value as Value); // the wallet's own view is the best there is
     }
     const out = new Map<string, bigint>();
     for (const id of campaignIds) {
       const unit = this.shareUnit(id);
-      let sum = 0n;
-      for (const v of seen.values()) sum += v[unit] ?? 0n;
-      out.set(id, sum);
+      out.set(id, values.reduce((sum, v) => sum + (v[unit] ?? 0n), 0n));
     }
     return out;
   }

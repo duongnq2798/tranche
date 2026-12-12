@@ -52,6 +52,27 @@ describe("share balances", () => {
     expect((await k.shareBalances([CAMPAIGN])).get(CAMPAIGN)).toBe(7n);
   });
 
+  it("drop an output the wallet still shows after the chain saw it spent", async () => {
+    // Seen on preprod: a launch spent the output holding 10 shares and put
+    // them in its change. Lace still listed the spent output, so a merge
+    // counted the shares twice (25 instead of 15).
+    const probe = contract([]);
+    const kept = utxo(probe, "01".repeat(32), 5n);
+    const spent = utxo(probe, "02".repeat(32), 10n);
+    const change = utxo(probe, "03".repeat(32), 10n);
+    const k = contract([kept, change], [kept, spent]);
+    expect(await k.shareBalance(CAMPAIGN)).toBe(15n);
+  });
+
+  it("keep the wallet's outputs at its other addresses", async () => {
+    const probe = contract([]);
+    const other = serializeAddressObj(pubKeyAddress("33".repeat(28), "22".repeat(28)), 0);
+    const elsewhere = { ...utxo(probe, "04".repeat(32), 4n) };
+    elsewhere.output = { ...elsewhere.output, address: other };
+    const k = contract([utxo(probe, "05".repeat(32), 6n)], [elsewhere]);
+    expect(await k.shareBalance(CAMPAIGN)).toBe(10n);
+  });
+
   it("fall back to the wallet when the chain cannot be read", async () => {
     const probe = contract([]);
     const k = contract([], [utxo(probe, "ef".repeat(32), 3n)]);

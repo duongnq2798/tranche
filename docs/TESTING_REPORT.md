@@ -7,7 +7,7 @@ Three layers of tests, plus runs on preprod. Everything below can be re-run: the
 | Layer | What | Result |
 |---|---|---|
 | Validator (Aiken) | 97 tests: 92 one per rule, most building a transaction that breaks exactly that rule, and 5 property tests that run the validator on transactions built from random amounts (100 cases each per run) | 97 passed |
-| Off-chain library | 51 unit tests (CBOR round trips, money math, metadata, Settings, committees, checking a committee vote on real preprod transactions, which orders a batch can take, the keeper's plan, share balances a wallet has not caught up with) | 51 passed |
+| Off-chain library | 53 unit tests (CBOR round trips, money math, metadata, Settings, committees, checking a committee vote on real preprod transactions, which orders a batch can take, the keeper's plan, share balances a wallet has not caught up with) | 53 passed |
 | End to end on a devnet | 1 test: three full campaigns on a Yaci devnet with seven wallets, one reviewed by a 2-of-3 committee; the keeper finalizes all three | passed in 402 s |
 | Web app | 27 tests: the money math, the launch-form rules (committees and date limits included), whose note a decision is, display helpers, wallet names, the chain proxy allowlist, the facts and links on the home page | 27 passed |
 | Preprod lifecycle | Two campaigns, four wallets, every action, real ledger | 20 transactions confirmed; balances as expected |
@@ -172,7 +172,7 @@ A person pledged from Lace in Chrome, on a local production build of the app, ag
 | The keeper batched it | 37 seconds later, in `619089c209cd…`. The wallet got its 2 ADA deposit back with 5,000,000 share tokens. The project's raised total went from 120 to 125 ADA. |
 | My pledges | Shows "You backed 5 ADA". |
 
-**This run found a bug.** For about two minutes after the batch, My pledges said "Nothing here yet". The shares were on chain, but the page read them only through the wallet, and Lace had not yet picked up an output that someone else (the keeper) sent it. Share balances now also read the chain at the wallet's address and merge the two views, counting each output once (`off-chain/src/shares.test.ts`). The same run fixed wallet names shown in lower case ("lace").
+**This run found a bug.** For about two minutes after the batch, My pledges said "Nothing here yet". The shares were on chain, but the page read them only through the wallet, and Lace had not yet picked up an output that someone else (the keeper) sent it. Share balances now read the chain at the wallet's address and use that in place of the wallet's view of the address; the wallet still covers its other addresses (`off-chain/src/shares.test.ts`). A first version merged the two views and counted 25 ADA instead of 15 after a launch spent the output holding the shares, because Lace still listed the spent output; the test for that case came from this run. The same run fixed wallet names shown in lower case ("lace").
 
 ## With the reference script
 
