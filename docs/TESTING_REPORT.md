@@ -7,9 +7,9 @@ Three layers of tests, plus runs on preprod. Everything below can be re-run: the
 | Layer | What | Result |
 |---|---|---|
 | Validator (Aiken) | 97 tests: 92 one per rule, most building a transaction that breaks exactly that rule, and 5 property tests that run the validator on transactions built from random amounts (100 cases each per run) | 97 passed |
-| Off-chain library | 48 unit tests (CBOR round trips, money math, metadata, Settings, committees, checking a committee vote on real preprod transactions, which orders a batch can take, the keeper's plan) | 48 passed |
+| Off-chain library | 51 unit tests (CBOR round trips, money math, metadata, Settings, committees, checking a committee vote on real preprod transactions, which orders a batch can take, the keeper's plan, share balances a wallet has not caught up with) | 51 passed |
 | End to end on a devnet | 1 test: three full campaigns on a Yaci devnet with seven wallets, one reviewed by a 2-of-3 committee; the keeper finalizes all three | passed in 402 s |
-| Web app | 25 tests: the money math, the launch-form rules (committees and date limits included), whose note a decision is, display helpers, the chain proxy allowlist, the facts and links on the home page | 25 passed |
+| Web app | 27 tests: the money math, the launch-form rules (committees and date limits included), whose note a decision is, display helpers, wallet names, the chain proxy allowlist, the facts and links on the home page | 27 passed |
 | Preprod lifecycle | Two campaigns, four wallets, every action, real ledger | 20 transactions confirmed; balances as expected |
 | Preprod, through the web app's chain proxy | Pledge, cancel, 8 pledges, one batch of 8 | 11 transactions confirmed; found and fixed one proxy bug |
 | Preprod, with the reference script | The same run, reading the script instead of carrying it | 11 transactions confirmed; Tranche transactions 4–20 times smaller |
@@ -162,6 +162,18 @@ The run above is from the fixed build.
 
 **The same path over Koios.** The app also runs on Koios instead of Blockfrost, with no key at all, on Koios's free public tier. A production build started with only `KOIOS_URL=https://preprod.koios.rest/api/v1` set served the project list and pages, and a shorter proxy run went through it: [pledge](https://preprod.cardanoscan.io/transaction/69fd6a4c86357981de4e377cc8d80f403d7da9eb79344554c1afd86d05afc528), [cancel](https://preprod.cardanoscan.io/transaction/32cb27bfce87dcc65806f13cbfb92ea000b409b330ccd9c7742668e11434fe61), [pledge](https://preprod.cardanoscan.io/transaction/57da6d69c5bc8dfa49be645232efeafeeedbb92f839e12329f9f43fdd6364b26) and [batch](https://preprod.cardanoscan.io/transaction/356b73e99c3519cb20c91bb4e31d45d4b5127f1a602b89d567af162b9caec8fc) (`off-chain/deployments/preprod-proxy-check-koios.json`). Before this run the app required a Koios token; it now works without one.
 
+## On preprod, from a browser wallet
+
+A person pledged from Lace in Chrome, on a local production build of the app, against the same preprod deployment. They approved the connection and signed in Lace themselves.
+
+| Step | Result |
+|---|---|
+| Pledge 5 ADA to the public test project | [`c2bd5755969c…`](https://preprod.cardanoscan.io/transaction/c2bd5755969c77f913ae2551b49378b9171759d330b5a22c3f5bd86fe5498416). The page showed the split (2 ADA for milestone 1, 3 ADA for milestone 2) and the 2 ADA deposit before signing. |
+| The keeper batched it | 37 seconds later, in `619089c209cd…`. The wallet got its 2 ADA deposit back with 5,000,000 share tokens. The project's raised total went from 120 to 125 ADA. |
+| My pledges | Shows "You backed 5 ADA". |
+
+**This run found a bug.** For about two minutes after the batch, My pledges said "Nothing here yet". The shares were on chain, but the page read them only through the wallet, and Lace had not yet picked up an output that someone else (the keeper) sent it. Share balances now also read the chain at the wallet's address and merge the two views, counting each output once (`off-chain/src/shares.test.ts`). The same run fixed wallet names shown in lower case ("lace").
+
 ## With the reference script
 
 After the runs above, the Tranche script was published once as a reference script, in transaction [`58ec58dc7812…`](https://preprod.cardanoscan.io/transaction/58ec58dc7812778f05b611edd1a01684d8c9050275e608a63259ef4a8f7a0202). Its output sits at `addr_test1wp8v2rexyjaxyppmaezyfz7fkwy059ewpde7l9xr4vhcp9qvrkvl0`, the address of a native script that is valid only before slot 0, so no transaction can ever spend it and take the script away. It holds 39.36 ADA, the minimum for an output carrying 8,927 bytes of script. Every transaction now points at that output instead of carrying the script (`scriptRef` in `off-chain/deployments/preprod.json`). The devnet end-to-end test runs this way too: it publishes the script first, and checks that a batch stays under 4 KB.
@@ -187,7 +199,7 @@ Each extra order adds about 190 bytes and 1.9% of the memory limit. With the val
 
 ## Known gaps
 
-- **Browser wallets.** The proxy run used a mnemonic wallet. Lace and Eternl were not driven end to end by a test; collateral handling differs between them.
+- **Browser wallets.** Lace was driven by hand for one pledge (above). Eternl was not tried, and no automated test drives a wallet extension; collateral handling differs between wallets. After a page reload Lace reports that the site is not connected, so the person clicks connect again (no new approval is asked).
 - **No Playwright test** drives the pages with a mock CIP-30 wallet.
 - **Committee signing in the browser.** Committees were tested through the library, the devnet test, the preprod run and the CLI. The web app shows committees and lets a creator set one up, but members cannot yet pass a half-signed transaction to each other in the browser.
 - **The fee output.** A 1% fee below 1 ADA must still be paid as a 1 ADA output, the ledger's minimum. The campaign pays only the exact fee; the wallet that submits the approval (the reviewer) tops up the rest, up to 1 ADA per approval on tranches under 100 ADA.

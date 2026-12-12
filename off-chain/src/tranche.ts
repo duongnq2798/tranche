@@ -371,9 +371,37 @@ export class TrancheContract {
 
   /** Share tokens of a campaign held by the wallet. */
   async shareBalance(campaignId: string): Promise<bigint> {
-    const { utxos } = await this.builder.readPayer(this.wallet);
-    const unit = this.shareUnit(campaignId);
-    return utxos.reduce((sum, u) => sum + (u.value[unit] ?? 0n), 0n);
+    return (await this.shareBalances([campaignId])).get(campaignId) ?? 0n;
+  }
+
+  /**
+   * Share tokens of each campaign held by the wallet, from one read. A browser
+   * wallet can take minutes to show an output someone else sent it (the
+   * keeper's batch pays the shares), so the chain's view of the change address
+   * is read as well and the two are merged, each output counted once. The
+   * wallet still covers its other addresses, and stands alone if the chain
+   * cannot be read.
+   */
+  async shareBalances(campaignIds: readonly string[]): Promise<Map<string, bigint>> {
+    const { utxos, changeAddress } = await this.builder.readPayer(this.wallet);
+    const seen = new Map<string, Value>();
+    for (const u of utxos) seen.set(`${u.txHash}#${u.outputIndex}`, u.value as Value);
+    try {
+      for (const u of await this.provider.fetchAddressUTxOs(changeAddress)) {
+        const at = `${u.input.txHash}#${u.input.outputIndex}`;
+        if (!seen.has(at)) seen.set(at, valueOf(u));
+      }
+    } catch {
+      // the wallet's own view is the best there is
+    }
+    const out = new Map<string, bigint>();
+    for (const id of campaignIds) {
+      const unit = this.shareUnit(id);
+      let sum = 0n;
+      for (const v of seen.values()) sum += v[unit] ?? 0n;
+      out.set(id, sum);
+    }
+    return out;
   }
 
   /** The chain's time, at the start of its slot: a validity bound kept exactly. */

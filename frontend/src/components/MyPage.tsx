@@ -41,9 +41,10 @@ export function MyPage() {
       const all = body.campaigns!;
       const k = await w.contract();
       const me = await w.key();
+      const balances = await k.shareBalances(all.map((c) => c.id));
       const held: Held[] = [];
       for (const c of all) {
-        const shares = await k.shareBalance(c.id);
+        const shares = balances.get(c.id) ?? 0n;
         if (shares > 0n) held.push({ c, shares });
       }
       const streams = (await k.listVestings(me.keyHash)).map((v) => ({

@@ -7,6 +7,7 @@ import type { BuiltTx } from "@meshsdk/core";
 import type { CommitteeDeployment, Reviewer, TrancheContract } from "tranche-off-chain";
 
 import type { PublicConfig } from "@/lib/config";
+import { walletName } from "@/lib/wallet-name";
 
 type Cip30Api = Record<string, unknown> & { getNetworkId(): Promise<number>; getChangeAddress(): Promise<string> };
 type Injected = { name?: string; icon?: string; apiVersion?: string; enable(): Promise<Cip30Api>; isEnabled?(): Promise<boolean> };
@@ -39,7 +40,7 @@ function injected(): Record<string, Injected> {
 function listWallets(): WalletInfo[] {
   const out: WalletInfo[] = [];
   for (const [id, w] of Object.entries(injected())) {
-    if (w && typeof w.enable === "function" && typeof w.name === "string") out.push({ id, name: w.name, icon: w.icon });
+    if (w && typeof w.enable === "function" && typeof w.name === "string") out.push({ id, name: walletName(w.name, id), icon: w.icon });
   }
   return out;
 }
@@ -69,7 +70,7 @@ export function WalletProvider({ config, children }: { config: PublicConfig; chi
         api.current = a;
         contractRef.current = null;
         keyRef.current = null;
-        setConnected({ id, name: w.name ?? id, icon: w.icon });
+        setConnected({ id, name: walletName(w.name, id), icon: w.icon });
         localStorage.setItem(STORE, id);
       } catch (e) {
         const msg = e instanceof Error ? e.message : (e as { info?: string })?.info ?? "The wallet refused to connect.";
