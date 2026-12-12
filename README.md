@@ -6,6 +6,7 @@
   <b>Crowdfunding that pays the creator one milestone at a time, on Cardano.</b><br>
   <a href="https://tranche-bay.vercel.app">Live app</a> ·
   <a href="#watch-the-two-minute-film">Film</a> ·
+  <a href="#see-it-with-a-real-wallet">Wallet walkthrough</a> ·
   <a href="#try-it-in-five-minutes">Try it</a> ·
   <a href="#run-it-yourself">Run it yourself</a> ·
   <a href="spec/tranche.md">Specification</a>
@@ -19,7 +20,7 @@
 
 | | |
 |---|---|
-| **97** contract tests, 5 on random inputs | **49 / 49** end-to-end checks on a local devnet |
+| **97** contract tests, 5 on random inputs | **54 / 54** off-chain tests in the devnet run, three full campaigns included |
 | **4** real projects run on preprod | **2 of 3** committee approval, signed on chain |
 
 ## Watch the two-minute film
@@ -27,6 +28,12 @@
 [![Watch the Tranche film (1 min 48 s)](docs/media/film-poster.png)](docs/media/tranche-film.mp4)
 
 The problem, how Tranche works, and three things that really happened on preprod. Click the picture to play it (MP4, 1 min 48 s, voice and captions).
+
+## See it with a real wallet
+
+**[Watch the walkthrough on Vimeo](https://vimeo.com/1254789017)** (1 min 58 s, voice and captions). A Lace wallet on preprod backs a project with 10 test ADA, the keeper adds the pledge to the project two minutes later, and the same wallet then launches a project of its own. The **Watch demo** button on the live app plays the same video.
+
+Recording it turned up one bug the scripted tests had missed: My pledges counted 25 ADA instead of 15 while the wallet still listed a coin the chain had already spent. It was fixed in [`d4efdb7`](https://github.com/duongnq2798/tranche/commit/d4efdb7) with a test, and the run is written up in [docs/TESTING_REPORT.md](docs/TESTING_REPORT.md#on-preprod-from-a-browser-wallet).
 
 ## Why
 
