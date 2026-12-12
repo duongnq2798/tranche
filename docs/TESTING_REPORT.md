@@ -6,10 +6,10 @@ Three layers of tests, plus runs on preprod. Everything below can be re-run: the
 
 | Layer | What | Result |
 |---|---|---|
-| Validator (Aiken) | 97 tests: 92 one per rule, most building a transaction that breaks exactly that rule, and 5 property tests that run the validator on transactions built from random amounts (100 cases each per run) | 97 passed |
-| Off-chain library | 54 unit tests (CBOR round trips, money math, metadata and its cover names, Settings, committees, checking a committee vote on real preprod transactions, which orders a batch can take, the keeper's plan, share balances a wallet has not caught up with) | 54 passed |
-| End to end on a devnet | 1 test: three full campaigns on a Yaci devnet with seven wallets, one reviewed by a 2-of-3 committee; the keeper finalizes all three | passed in 402 s |
-| Web app | 36 tests: the money math, the launch-form rules (committees and date limits included), whose note a decision is, reviewer records (approved, rejected, missed, self-review), which cover a project shows, display helpers, wallet names, the chain proxy allowlist, the facts and links on the home page | 36 passed |
+| Validator (Aiken) | 109 tests: 104 one per rule (12 of them for campaigns that raise a token), most building a transaction that breaks exactly that rule, and 5 property tests that run the validator on transactions built from random amounts (100 cases each per run) | 109 passed |
+| Off-chain library | 61 unit tests (CBOR round trips, campaign currencies and datums written before them, money math, metadata and its cover names, Settings, committees, checking a committee vote on real preprod transactions, which orders a batch can take, the keeper's plan, share balances a wallet has not caught up with) | 61 passed |
+| End to end on a devnet | 1 test: four full campaigns on a Yaci devnet with seven wallets, one reviewed by a 2-of-3 committee and one raised in a test dollar; the keeper finalizes all four | passed in 426 s |
+| Web app | 38 tests: the money math, amounts in each campaign's currency, the launch-form rules (committees and date limits included), whose note a decision is, reviewer records (approved, rejected, missed, self-review), which cover a project shows, display helpers, wallet names, the chain proxy allowlist, the facts and links on the home page | 38 passed |
 | Preprod lifecycle | Two campaigns, four wallets, every action, real ledger | 20 transactions confirmed; balances as expected |
 | Preprod, through the web app's chain proxy | Pledge, cancel, 8 pledges, one batch of 8 | 11 transactions confirmed; found and fixed one proxy bug |
 | Preprod, with the reference script | The same run, reading the script instead of carrying it | 11 transactions confirmed; Tranche transactions 4–20 times smaller |
@@ -27,10 +27,10 @@ CARDANO_INIT_REQUIRE_DEVNET=1 just test
 ## Validator
 
 ```bash
-just test-on-chain     # aiken check: 97 tests passed (92 unit + 5 property tests at 100 cases each, so "Summary 592 checks"), 0 errors, 0 warnings
+just test-on-chain     # aiken check: 109 tests passed (104 unit + 5 property tests at 100 cases each, so "Summary 604 checks"), 0 errors, 0 warnings
 ```
 
-The tests live in `on-chain/validators/campaign.test.ak`. They are grouped by transition: launch, batch, finalize, cancel, approve, reject, refund, close, and the mint policy. Each invariant in [spec/tranche.md](../spec/tranche.md) names the tests that cover it, and [SECURITY_REVIEW.md](SECURITY_REVIEW.md) maps each fixed finding to its test.
+The tests live in `on-chain/validators/campaign.test.ak`. They are grouped by transition: launch, batch, finalize, cancel, approve, reject, refund, close, and the mint policy, then a campaign in a stablecoin: each step passes in dollars, and fails when ADA stands in for the dollars, when the stream carries a second token, or when the fee is paid in ADA. Each invariant in [spec/tranche.md](../spec/tranche.md) names the tests that cover it, and [SECURITY_REVIEW.md](SECURITY_REVIEW.md) maps each fixed finding to its test.
 
 ## Off-chain library
 
@@ -40,11 +40,12 @@ just test-off-chain
 
 | File | Tests | Covers |
 |---|---|---|
-| `src/contract.test.ts` | 17 | campaign ids and token names; datum CBOR round trips; release and refund math (each milestone's share less the fee, exact remainder at the last, pro rata refunds); launch terms; the script is bound to Settings and to the library vesting hash |
+| `src/contract.test.ts` | 21 | campaign ids and token names; datum CBOR round trips, a campaign that raises a token included, and datums written before currencies existed read as ADA; release and refund math (each milestone's share less the fee, exact remainder at the last, pro rata refunds); launch terms; the script is bound to Settings and to the library vesting hash |
 | `src/settings.test.ts` | 6 | the Settings NFT and address from a deployment; parameter round trips; the 5% fee cap |
-| `src/committee.test.ts` | 4 | a committee's scripts and the reviewer value a campaign stores; frozen and changeable committees get different scripts; members and threshold read back from a Settings datum; a vote with fewer signatures than the threshold is refused, and repeated or non-member keys do not count |
-| `src/keeper.test.ts` | 5 | which housekeeping is due: batches by nearest deadline, never for orders a batch would refuse, never while paused or too near the deadline; finalize only past the deadline and its margin; end a review only past its date; nothing for failed or completed campaigns; batches before finalizations before late reviews |
-| `src/metadata.test.ts` | 7 | 64-byte chunking that never splits a character; campaign and note round trips; junk and control characters are dropped |
+| `src/committee.test.ts` | 9 | checking a real preprod committee vote (decision, campaign, milestone, fee payer); a committee's scripts and the reviewer value a campaign stores; frozen and changeable committees get different scripts; members and threshold read back from a Settings datum; a vote with fewer signatures than the threshold is refused, and repeated or non-member keys do not count |
+| `src/keeper.test.ts` | 12 | which orders a batch can take (ADA, or ADA plus the campaign's own token, nothing else); which housekeeping is due: batches by nearest deadline, never for orders a batch would refuse, never while paused or too near the deadline; finalize only past the deadline and its margin; end a review only past its date; nothing for failed or completed campaigns; batches before finalizations before late reviews |
+| `src/shares.test.ts` | 5 | share balances: the chain's view before the wallet's, an output counted once, spent outputs dropped, the wallet's other addresses kept, a fallback when the chain cannot be read |
+| `src/metadata.test.ts` | 8 | cover names; 64-byte chunking that never splits a character; campaign and note round trips; junk and control characters are dropped |
 
 ## End to end on a devnet
 
@@ -53,6 +54,7 @@ just test-off-chain
 - **Campaign A succeeds.** Two backers pledge. A pledge is cancelled, and a stranger's attempt to cancel it is refused. Anyone batches. Finalize is refused before the deadline, then succeeds. The creator's attempt to approve in the reviewer's place is refused. The reviewer approves milestone 1 with a note; the creator claims the vested stream; milestone 2 is approved. The creator closes the campaign.
 - **Campaign B fails.** Milestone 1 is approved; a stranger's early reject is refused; the reviewer rejects milestone 2. The protocol is then **paused** through Settings (propose, wait, apply), and both backers still refund: 18 ADA and 42 ADA, exactly their pro-rata share of the 60 ADA left. The creator closes the campaign.
 - **The keeper finalizes.** After the deadline, three keeper rounds each send exactly one transaction, a finalization, and then the keeper finds nothing left to do: no batch is due and no review is late.
+- **Campaign D raises in a test dollar.** The creator mints 1,000 tUSD and gives each backer 100. They pledge 60 and 50 dollars; a backer batches. The reviewer approves milestone 1: the fee (0.44 dollars) goes to the protocol, and 43.56 dollars stream to the creator, who claims them in dollars. Milestone 2 is rejected, and the backers take back 36 and 30 dollars, exactly their share. The creator closes the campaign.
 - **Campaign C is reviewed by a committee.** The reviewer sets up a 2-of-3 committee with two more members. One member's signature alone is refused, and so is the reviewer's own key acting as a single reviewer. Two members approve milestone 1 (12 of 30 ADA released); a different pair rejects milestone 2 before its date. The committee's wallet holds exactly what it held before both votes. The backer refunds the 18 ADA left and the creator closes the campaign.
 
 ```bash
