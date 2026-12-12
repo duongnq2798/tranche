@@ -46,17 +46,20 @@ These notes describe what it was like to build Tranche on the official tools, fr
   - print a clear "SKIPPED: no devnet" summary at the end of `just test`;
   - warn at scaffold time on Windows and point to WSL2;
   - make the variable the default when the project was created with `--devnet`.
+- **Reported:** [cardano-init#174](https://github.com/input-output-hk/cardano-init/issues/174)
 
 **2. The two library versions it pins disagree.**
 - **What happened:** in `ff59f1c`, `on-chain/aiken.toml` pins `contracts-library-aiken` at `v0.1.0`, while `off-chain/package.json` pins `@contracts-library/meshjs` at `0.2.0`. The comment right above the Aiken pin says to bump them together, because the off-chain package ships the Settings validator the on-chain code reads.
 - **Impact:** the on-chain code compiles against a different library version than the validators shipped on npm. That is the kind of mismatch that fails quietly, as a wrong hash or datum shape.
 - **Workaround:** we bumped the Aiken pin to `v0.2.0` by hand.
 - **Suggestion:** generate both pins from one version, and check in CI that they agree.
+- **Reported:** [cardano-init#175](https://github.com/input-output-hk/cardano-init/issues/175)
 
 **3. The network is fixed to preview.**
 - **What happened:** the scaffold writes `CARDANO_NETWORK=preview` to `.env`, and the generated integration test hardcodes `"preview"`. `cardano-init --help` has no network option.
 - **Workaround:** we found the references and set preprod ourselves.
 - **Suggestion:** add a `--network` flag, and read the network from `.env` everywhere.
+- **Reported:** [cardano-init#176](https://github.com/input-output-hk/cardano-init/issues/176)
 
 **4. The Demeter URL uses the old domain.**
 - **What happened:** the scaffold's `off-chain/src/node.ts` builds `…blockfrost-m1.demeter.run`. The Demeter console now issues `…blockfrost-m1.dmtr.host` endpoints, and those worked for us. On 12 December 2026 the old domain still answered too, so this is a naming mismatch for now, not a break.
@@ -74,6 +77,7 @@ These notes describe what it was like to build Tranche on the official tools, fr
   - The scaffold also commits a root `.env`. `vercel link` then added `.env*` to `.gitignore`, which would have hidden it.
 - **Workaround:** we added `.gitattributes` and removed the `.gitignore` line Vercel added.
 - **Suggestion:** ship `.gitattributes` with `* text=auto eol=lf`.
+- **Reported:** [cardano-init#177](https://github.com/input-output-hk/cardano-init/issues/177)
 
 ### ContractsLibrary
 
