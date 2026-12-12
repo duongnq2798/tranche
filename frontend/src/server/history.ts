@@ -22,6 +22,7 @@ import {
 } from "tranche-off-chain";
 
 import { decisionOf } from "@/lib/decision";
+import { type CampaignHistory, emptyRecord, rankReviewers, type ReviewerTally, reviewerKeyOfView, tallyReviewers } from "@/lib/reviewers";
 import type { ReviewerRecord, ReviewerView } from "@/lib/view";
 
 import { deployment } from "./campaigns";
@@ -174,12 +175,21 @@ export async function reviewerDecisionTx(unit: string): Promise<string | null> {
   }
 }
 
-function reviewerKeyOf(d: CampaignDatum): string {
-  return d.reviewer.kind === "committee" ? `committee:${d.reviewer.walletPolicy}` : `${d.reviewer.credential.kind}:${d.reviewer.credential.hash}`;
-}
+export { reviewerKeyOfView };
 
-export function reviewerKeyOfView(r: ReviewerView): string {
-  return r.kind === "committee" ? `committee:${r.policy}` : `${r.kind}:${r.hash}`;
+/** The history of every campaign ever launched on this deployment, closed ones included. */
+async function allHistories(policyId: string): Promise<CampaignHistory[]> {
+  const prefix = nftName("");
+  const units = (await policyUnits(policyId)).filter((u) => u.slice(56).startsWith(prefix));
+  // A few at a time: anyone can mint junk campaigns, and a cold cache must
+  // not turn one page view into thousands of parallel provider calls.
+  const histories: CampaignHistory[] = [];
+  for (let i = 0; i < units.length; i += HISTORY_CONCURRENCY) {
+    const batch = units.slice(i, i + HISTORY_CONCURRENCY);
+    const states = await Promise.all(batch.map((u) => campaignStates(u)));
+    batch.forEach((u, j) => histories.push({ id: u.slice(56 + prefix.length), states: states[j]! }));
+  }
+  return histories;
 }
 
 /**
@@ -189,36 +199,19 @@ export function reviewerKeyOfView(r: ReviewerView): string {
 export async function reviewerRecord(reviewer: ReviewerView): Promise<ReviewerRecord | null> {
   const dep = deployment();
   if (!dep) return null;
-  const key = reviewerKeyOfView(reviewer);
   try {
-    const units = (await policyUnits(dep.policyId)).filter((u) => u.slice(56).startsWith(nftName("")));
-    const record: ReviewerRecord = { projects: 0, selfReviewed: 0, approved: 0, rejected: 0, late: 0 };
-    // A few at a time: anyone can mint junk campaigns, and a cold cache must
-    // not turn one page view into thousands of parallel provider calls.
-    const histories: Awaited<ReturnType<typeof campaignStates>>[] = [];
-    for (let i = 0; i < units.length; i += HISTORY_CONCURRENCY) {
-      histories.push(...(await Promise.all(units.slice(i, i + HISTORY_CONCURRENCY).map((u) => campaignStates(u)))));
-    }
-    for (const states of histories) {
-      const first = states.find((s) => s.datum)?.datum;
-      if (!first || reviewerKeyOf(first) !== key) continue;
-      record.projects += 1;
-      if (first.reviewer.kind === "authorizer" && first.reviewer.credential.hash === first.creator.hash) record.selfReviewed += 1;
-      for (let i = 1; i < states.length; i++) {
-        const before = states[i - 1]!.datum;
-        const after = states[i]!.datum;
-        if (!before || !after || before.status.kind !== "active") continue;
-        const k = before.status.next;
-        if (after.status.kind === "completed" || (after.status.kind === "active" && after.status.next === k + 1)) {
-          record.approved += 1;
-        } else if (after.status.kind === "failed") {
-          const due = before.milestones[k]?.deadline ?? 0;
-          if (states[i]!.time > due) record.late += 1;
-          else record.rejected += 1;
-        }
-      }
-    }
-    return record;
+    return tallyReviewers(await allHistories(dep.policyId)).get(reviewerKeyOfView(reviewer))?.record ?? emptyRecord();
+  } catch {
+    return null;
+  }
+}
+
+/** Every reviewer on this deployment with its record, most decisions first. Null when the chain could not be read. */
+export async function reviewerBoard(): Promise<ReviewerTally[] | null> {
+  const dep = deployment();
+  if (!dep) return null;
+  try {
+    return rankReviewers(tallyReviewers(await allHistories(dep.policyId)).values());
   } catch {
     return null;
   }

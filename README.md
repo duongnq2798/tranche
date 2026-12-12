@@ -75,7 +75,7 @@ You need a Cardano wallet in your browser and some free test ADA. Nothing here h
 4. **Open https://tranche-bay.vercel.app**, press *Connect wallet*, and open the public test project.
 5. **Back it with 5 ADA.** Your wallet shows the transaction before you sign it. The pledge joins the project's pot when the next round of pledges is added; until then you can cancel it.
 
-The site's [Help page](https://tranche-bay.vercel.app/help) answers the common questions: fees, refunds, reviewers, and what happens if something goes wrong. To see how your money is protected and where that protection stops, read [How your money is protected](https://tranche-bay.vercel.app/protection).
+The site's [Help page](https://tranche-bay.vercel.app/help) answers the common questions: fees, refunds, reviewers, and what happens if something goes wrong. To see how your money is protected and where that protection stops, read [How your money is protected](https://tranche-bay.vercel.app/protection). To see what every reviewer has approved, rejected or let run late, read from the chain, open [Reviewers](https://tranche-bay.vercel.app/reviewers).
 
 ## What is live on preprod
 

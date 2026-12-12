@@ -42,6 +42,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             </span>
             <nav aria-label="Footer">
               <Link href="/help">Help</Link>
+              <Link href="/reviewers">Reviewers</Link>
               <Link href="/protection">How your money is protected</Link>
               <a href={config.repo} target="_blank" rel="noopener noreferrer">
                 Source code

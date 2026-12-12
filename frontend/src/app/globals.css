@@ -374,6 +374,18 @@ a.sr-only:focus { position: fixed; left: 12px; top: 12px; width: auto; height: a
 .state.paid { background: #E6F0E9; color: var(--paid); }
 .state.back { background: #FBF1E2; color: var(--back); }
 .state.live { background: #F7E9E1; color: var(--copper-ink); }
+.rev-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr)); gap: 20px; align-items: start; }
+.rev { padding: 22px 24px; }
+.rev-head { display: grid; justify-items: start; gap: 10px; }
+.rev-head h2 { font: 400 26px/1.15 var(--serif); letter-spacing: -.02em; margin: 0; overflow-wrap: anywhere; }
+.rev-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 18px 0 0; padding: 16px 0 0; border-top: 1px solid var(--hair); }
+.rev-stats dt { font-size: 12.5px; color: var(--ink-2); }
+.rev-stats dd { margin: 4px 0 0; font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.rev-stats dd.paid { color: var(--paid); }
+.rev-stats dd.back { color: var(--back); }
+.rev-key { margin: 14px 0 0; overflow-wrap: anywhere; }
+.rev a, a.rev-link { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 560px) { .rev-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .project { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 40px; align-items: start; }
 .project aside, .wizard aside { position: sticky; top: 96px; }
 .section { margin-top: 40px; }

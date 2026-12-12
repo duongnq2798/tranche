@@ -172,7 +172,7 @@ export default async function Project({ params }: Props) {
                   {record.projects <= 1 && record.approved + record.rejected + record.late === 0
                     ? "Track record: this is the first project this reviewer has taken on here."
                     : `Track record on Tranche: ${record.projects} ${record.projects === 1 ? "project" : "projects"}, ${record.approved} ${record.approved === 1 ? "part" : "parts"} approved, ${record.rejected} rejected, ${record.late} ${record.late === 1 ? "review" : "reviews"} missed.`}{" "}
-                  Read from the chain, closed projects included.
+                  Read from the chain, closed projects included. <Link className="rev-link" href="/reviewers">Compare every reviewer</Link>
                 </p>
               )}
               {committee?.members.includes(c.creatorKey) && (
