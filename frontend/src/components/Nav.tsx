@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { useWallet } from "@/lib/client/wallet";
 
 import { Logo } from "./bits";
+import { DemoVideo } from "./DemoVideo";
 
 const LINKS = [
   { href: "/explore", label: "Explore" },
@@ -37,7 +38,10 @@ export function Nav() {
             </Link>
           ))}
         </nav>
-        <WalletButton />
+        <div className="nav-end">
+          <DemoVideo />
+          <WalletButton />
+        </div>
       </div>
     </header>
   );
@@ -60,7 +64,7 @@ function WalletButton() {
   }, [open]);
 
   return (
-    <div ref={box} style={{ position: "relative", marginLeft: "auto" }} className="wallet-box">
+    <div ref={box} style={{ position: "relative" }} className="wallet-box">
       <button type="button" className="btn btn-ink" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen((o) => !o)}>
         {w.connected ? w.connected.name : w.connecting ? "Connecting…" : "Connect wallet"}
       </button>

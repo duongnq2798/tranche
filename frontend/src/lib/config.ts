@@ -18,6 +18,12 @@ export type PublicConfig = {
 
 export const REPO_URL = "https://github.com/duongnq2798/tranche";
 
+/** A two-minute walkthrough with a real Lace wallet on preprod: back a project, then launch one. */
+export const DEMO_VIDEO_URL = "https://vimeo.com/1254789017";
+/** The same video in Vimeo's player; dnt=1 tells Vimeo to set no cookies and track nothing. */
+export const DEMO_VIDEO_EMBED =
+  "https://player.vimeo.com/video/1254789017?h=47403dec34&dnt=1&autoplay=1&title=0&byline=0&portrait=0";
+
 export function explorerTx(network: PublicConfig["network"], hash: string): string {
   const host = network === "mainnet" ? "cardanoscan.io" : `${network}.cardanoscan.io`;
   return `https://${host}/transaction/${hash}`;
