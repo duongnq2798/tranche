@@ -27,7 +27,7 @@ CARDANO_INIT_REQUIRE_DEVNET=1 just test
 ## Validator
 
 ```bash
-just test-on-chain     # aiken check: 92 checks, 0 errors, 0 warnings
+just test-on-chain     # aiken check: 97 tests passed (92 unit + 5 property tests at 100 cases each, so "Summary 592 checks"), 0 errors, 0 warnings
 ```
 
 The tests live in `on-chain/validators/campaign.test.ak`. They are grouped by transition: launch, batch, finalize, cancel, approve, reject, refund, close, and the mint policy. Each invariant in [spec/tranche.md](../spec/tranche.md) names the tests that cover it, and [SECURITY_REVIEW.md](SECURITY_REVIEW.md) maps each fixed finding to its test.
