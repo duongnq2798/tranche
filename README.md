@@ -1,10 +1,32 @@
+<p align="center">
+  <img src="docs/media/card-home.png" alt="Tranche: back the work, not the promise" width="820">
+</p>
+
+<p align="center">
+  <b>Crowdfunding that pays the creator one milestone at a time, on Cardano.</b><br>
+  <a href="https://tranche-bay.vercel.app">Live app</a> ·
+  <a href="#watch-the-two-minute-film">Film</a> ·
+  <a href="#try-it-in-five-minutes">Try it</a> ·
+  <a href="#run-it-yourself">Run it yourself</a> ·
+  <a href="spec/tranche.md">Specification</a>
+</p>
+
 # Tranche
 
 **Back the work, not the promise.** Tranche is crowdfunding where the money is paid out one milestone at a time. Backers' ADA stays in a Cardano smart contract. The creator receives each part only after a reviewer, named before anyone pledges, approves that milestone. If the goal is missed, a milestone is rejected, or a review is late, every backer takes back their share of what was not paid.
 
 **Try it:** https://tranche-bay.vercel.app (Cardano preprod, test ADA only)
 
-![A finished project on Tranche: both milestones approved and paid](pitch/shots/project-paid.png)
+| | |
+|---|---|
+| **92** contract tests | **49 / 49** end-to-end checks on a local devnet |
+| **4** real projects run on preprod | **2 of 3** committee approval, signed on chain |
+
+## Watch the two-minute film
+
+[![Watch the Tranche film (1 min 48 s)](docs/media/film-poster.png)](docs/media/tranche-film.mp4)
+
+The problem, how Tranche works, and three things that really happened on preprod. Click the picture to play it (MP4, 1 min 48 s, voice and captions).
 
 ## Why
 
@@ -16,6 +38,25 @@ Tranche puts the rules in the contract instead:
 - a reviewer who disappears can only end a project, never trap the money;
 - refunds need nobody's permission;
 - the fee (1% of each approved payout) is fixed per project and capped at 5% by the contract. A project that fails pays nothing.
+
+## How it works
+
+```
+ Backers ──pledge──▶  Cardano contract  ──part 1──▶  Creator
+                     (holds every pledge)  part 2 ...
+                            ▲
+                 reviewer approves each part
+        rejected, or not reviewed by its date ──▶ unpaid share goes back
+```
+
+1. **Launch.** The creator sets a goal, a deadline, the milestones with their share of the money, and the reviewer: one person or an M-of-N committee. None of this can change later.
+2. **Pledge.** Backers pledge from 5 ADA. If the goal is missed, everyone takes their pledge back.
+3. **Review.** For each milestone, the reviewer approves or rejects. Approved money streams to the creator over a set time.
+4. **Refund.** If a milestone is rejected, or the reviewer misses its date, each backer can take back their share of everything not yet paid. Nobody has to agree first.
+
+<p align="center">
+  <img src="docs/media/shot-home.png" alt="The Tranche home page" width="820">
+</p>
 
 ## Try it in five minutes
 
@@ -30,6 +71,23 @@ You need a Cardano wallet in your browser and some free test ADA. Nothing here h
 The site's [Help page](https://tranche-bay.vercel.app/help) answers the common questions: fees, refunds, reviewers, and what happens if something goes wrong. To see how your money is protected and where that protection stops, read [How your money is protected](https://tranche-bay.vercel.app/protection).
 
 ## What is live on preprod
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/media/shot-project-committee.png" alt="A project reviewed by a 2-of-3 committee"><br><sub>A committee project: part 1 approved by two of three reviewers, 27.5 ADA released.</sub></td>
+    <td width="50%"><img src="docs/media/shot-project-4.png" alt="A project that stopped halfway"><br><sub>A project that stopped halfway: the backers took back 18 and 42 ADA, 30 : 70 like their pledges.</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/media/shot-start.png" alt="Starting a project"><br><sub>Start a project: goal, milestones, reviewer.</sub></td>
+    <td><img src="docs/media/shot-protection.png" alt="How your money is protected"><br><sub>How your money is protected, and where that protection stops.</sub></td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="docs/media/shot-m-home.png" alt="Home on a phone" width="240">
+  &nbsp;&nbsp;
+  <img src="docs/media/shot-m-project.png" alt="A project on a phone" width="240">
+</p>
 
 Every value can be checked on [preprod Cardanoscan](https://preprod.cardanoscan.io). The Tranche script is bound to its Settings instance, so these hashes belong to this deployment (`off-chain/deployments/preprod.json`, built from `blueprint/plutus.json` with contracts-library 0.2.0).
 
@@ -59,6 +117,15 @@ Four projects run on this deployment:
 
 Every transaction of those runs is listed in the [testing report](docs/TESTING_REPORT.md).
 
+## Share cards
+
+Every page has its own preview card for X, Telegram and Discord, drawn by the app itself (`frontend/src/app/**/opengraph-image.tsx`). Project pages draw theirs from the chain, so the card shows the project's real progress.
+
+<p align="center">
+  <img src="docs/media/card-project.png" alt="Share card for a project page" width="400">
+  <img src="docs/media/card-protection.png" alt="Share card for the protection page" width="400">
+</p>
+
 ## Team
 
 | Member | Role | GitHub |
@@ -75,6 +142,7 @@ Every transaction of those runs is listed in the [testing report](docs/TESTING_R
 ### Build and test
 
 ```bash
+git clone https://github.com/duongnq2798/tranche && cd tranche
 just build    # contract first (it writes blueprint/plutus.json), then the library and the web app
 just test     # contract tests, library tests, web app tests, then the end-to-end test on a local devnet
 ```
