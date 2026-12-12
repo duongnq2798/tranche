@@ -96,6 +96,21 @@ td.r, th.r { text-align: right; }
 .road p { font-size: 27px; line-height: 1.45; }
 .risks .card { padding: 30px 34px 32px; }
 .risks .card p { font-size: 23px; }
+.frames { display: grid; grid-template-columns: 1fr 1.25fr 1fr; gap: 36px; margin-top: 44px; align-items: start; }
+.frame { border-radius: 22px; overflow: hidden; background: #fff; box-shadow: 0 1px 0 var(--hair), 0 26px 70px -32px rgba(40,30,21,.4); height: 300px; }
+.frame img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top left; }
+.frames .cap { font-size: 23px; margin-top: 18px; }
+.found { margin-top: 30px; display: flex; gap: 28px; align-items: center; background: var(--night); color: var(--on-dark); border-radius: 22px; padding: 26px 36px; }
+.found .step { margin: 0; color: var(--back-on-dark); white-space: nowrap; }
+.found p { font-size: 25px; line-height: 1.45; color: var(--on-dark-2); }
+.found b { color: var(--on-dark); font-weight: 600; }
+.vs td, .vs th { white-space: normal; vertical-align: top; padding-top: 15px; padding-bottom: 15px; }
+.vs th:last-child, .vs td.us { width: 32%; }
+.vs td:first-child { color: var(--ink-2); width: 24%; }
+.vs .us { color: var(--paid); font-weight: 600; }
+.ue { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0; margin-top: 8px; }
+.ue > div { padding: 6px 36px 0 0; }
+.ue > div + div { padding-left: 36px; border-left: 1px solid var(--hair); }
 </style>
 </head>
 <body>
@@ -203,35 +218,78 @@ td.r, th.r { text-align: right; }
   <div class="foot"><span>Every hash: docs/TESTING_REPORT.md</span><span>6</span></div>
 </section>
 
-<!-- 7 · Business model -->
+<!-- 7 · A real wallet -->
+<section class="slide">
+  <div class="kicker">Used the way a backer would</div>
+  <h2>One evening with a real Lace wallet: it worked, and it caught a bug.</h2>
+  <div class="frames">
+    <div><div class="frame"><img src="shots/wallet-pledge.png" alt="Pledge form showing 4 ADA, 6 ADA and a 2 ADA deposit, then Your pledge is in line"></div>
+      <p class="cap"><b>Backed with 10 test ADA.</b> Before signing, the page shows what each milestone would pay out of it.</p></div>
+    <div><div class="frame"><img src="shots/wallet-keeper.png" alt="Project page showing 135 ADA of a 500 ADA goal"></div>
+      <p class="cap"><b>Under two minutes later</b> the keeper had added it to the project: 125 → 135 ADA. Nobody touched anything.</p></div>
+    <div><div class="frame"><img src="shots/wallet-launch.png" alt="Launch preview: community garden, 300 ADA, milestones 30, 30 and 40 percent, launched"></div>
+      <p class="cap"><b>Then launched a project:</b> 300 ADA, three milestones at 30/30/40, reviewer fixed at launch.</p></div>
+  </div>
+  <div class="found">
+    <div class="step">FOUND · FIXED</div>
+    <p><b>My pledges said 25 ADA; the real number was 15.</b> The wallet still listed a coin the chain had already spent. Scripts never see that lag. A failing test first, the fix the same evening (d4efdb7), then every suite again on a fresh clone.</p>
+  </div>
+  <div class="foot"><span>Two-minute walkthrough with captions: vimeo.com/1254789017 · also the Watch demo button on tranche-bay.vercel.app</span><span>7</span></div>
+</section>
+
+<!-- 8 · Business model -->
 <section class="slide">
   <div class="kicker">How Tranche makes money</div>
   <h2>1% of the money that actually reaches a creator.</h2>
-  <div class="grid2" style="margin-top:56px;grid-template-columns:.9fr 1.1fr;align-items:start">
+  <div class="grid2" style="margin-top:44px;grid-template-columns:.72fr 1.28fr;gap:56px;align-items:start">
     <ul class="points">
       <li><b>Who pays:</b> the creator, on each approved part, in the same transaction as the payout.</li>
       <li><b>A failed project pays nothing,</b> so backers' refunds are never cut by a fee.</li>
-      <li>Fixed in each campaign at launch, <b>capped at 5%</b> by the contract. No invoicing, no custody.</li>
+      <li>Fixed in each project at launch, <b>capped at 5%</b> by the contract. No invoicing, no custody.</li>
     </ul>
-    <div class="card" style="padding:28px 44px 20px">
-      <table>
-        <tr><th>Illustration</th><th class="r">Raised</th><th class="r">Fee at 1%</th></tr>
-        <tr><td>A community project</td><td class="r">5,000 ADA</td><td class="r"><b>50 ADA</b></td></tr>
-        <tr><td>A dev-tool grant round</td><td class="r">100,000 ADA</td><td class="r"><b>1,000 ADA</b></td></tr>
-        <tr><td style="border:0">50 projects a month</td><td class="r" style="border:0">500,000 ADA</td><td class="r" style="border:0"><b>5,000 ADA / mo</b></td></tr>
+    <div class="card" style="padding:26px 44px 22px">
+      <table class="vs">
+        <tr><th></th><th>Kickstarter today</th><th>Tranche</th></tr>
+        <tr><td>What the creator pays</td><td>5% platform fee, plus card processing of roughly 3–5%, on everything raised</td><td class="us">1%, only on parts that were approved</td></tr>
+        <tr><td>If the work stops</td><td>The creator already has all of it</td><td class="us">Backers take back what was not paid</td></tr>
+        <tr><td style="border:0">Who holds the money</td><td style="border:0">The platform, then the creator</td><td class="us" style="border:0">A Cardano contract</td></tr>
       </table>
-      <p class="muted" style="font-size:20px;margin-top:6px">Illustrations of the mechanism, not forecasts.</p>
-      <p style="font-size:22px;margin-top:18px;color:var(--ink-2);line-height:1.45"><b style="color:var(--ink)">Costs stay small:</b> no server holds money, no database. Hosting, a chain-data plan and the keeper's fees (about 0.4 ADA per action). The big cost is the audit.</p>
     </div>
   </div>
-  <div style="margin-top:44px">
+  <div style="margin-top:30px">
     <div class="step">NEXT REVENUE</div>
-    <span class="pill">Reviewer marketplace (a share of fees)</span><span class="pill">Notifications</span><span class="pill">White-label for grant programmes</span>
+    <span class="pill">Reviewer marketplace (a share of reviewer fees)</span><span class="pill">Notifications</span><span class="pill">White-label payouts for grant programmes</span>
   </div>
-  <div class="foot"><span>Tranche</span><span>7</span></div>
+  <div class="foot"><span>Kickstarter fees: help.kickstarter.com, "What are the fees?"</span><span>8</span></div>
 </section>
 
-<!-- 8 · Market and go to market -->
+<!-- 9 · Unit economics -->
+<section class="slide">
+  <div class="kicker">Unit economics</div>
+  <h2>A delivered project earns about ten times what it costs to serve.</h2>
+  <div class="card" style="margin-top:40px;padding:30px 48px 32px">
+    <div class="step" style="color:var(--ink-2);letter-spacing:.04em;font-weight:500">Example · a 10,000 ADA project, every milestone approved</div>
+    <div class="ue">
+      <div><div class="num">100<small> ADA</small></div><p class="muted" style="font-size:25px;margin-top:14px;line-height:1.45">earned: 1% of each part, paid as the creator is paid</p></div>
+      <div><div class="num">≈ 9<small> ADA</small></div><p class="muted" style="font-size:25px;margin-top:14px;line-height:1.45">cost: the keeper's fees, about 0.41 ADA a step, for 20 batches of up to 20 pledges and one finalize step</p></div>
+      <div><div class="num" style="color:var(--paid)">≈ 91%</div><p class="muted" style="font-size:25px;margin-top:14px;line-height:1.45">kept. Pledges, approvals, claims and refunds are paid by whoever sends them.</p></div>
+    </div>
+  </div>
+  <div class="grid2" style="margin-top:30px;gap:44px;align-items:start">
+    <ul class="points" style="gap:20px">
+      <li style="font-size:26px"><b>Fixed cost today: one hosting plan.</b> No custody, no database; chain data runs on Koios's free tier.</li>
+      <li style="font-size:26px"><b>A failed project costs about 9 ADA</b> of keeper fees and pays nothing. That is the price of never cutting a refund.</li>
+    </ul>
+    <div class="card" style="background:var(--night);color:var(--on-dark);padding:26px 40px 28px">
+      <div class="num" style="color:var(--on-dark);font-size:72px">₳2.08M</div>
+      <p style="color:var(--on-dark-2);margin-top:16px;font-size:24px;line-height:1.45">would be 1% of what Project Catalyst alone has paid by milestone (₳208M to 2,091 projects). For scale, not a forecast.</p>
+    </div>
+  </div>
+  
+  <div class="foot"><span>Keeper fee measured on preprod (docs/TESTING_REPORT.md) · Catalyst Horizons 2025</span><span>9</span></div>
+</section>
+
+<!-- 10 · Market and go to market -->
 <section class="slide">
   <div class="kicker">Who it is for, and how we reach them</div>
   <h2>Start where milestone payment is already the habit.</h2>
@@ -241,10 +299,10 @@ td.r, th.r { text-align: right; }
     <div class="card"><div class="step">ALONGSIDE</div><h3>Creators in Vietnam and Southeast Asia</h3><p>Where the team is. The app speaks plain words, never "UTxO", so people new to crypto can back a project with confidence.</p></div>
   </div>
   <p class="lead" style="margin-top:56px;font-size:30px"><b style="color:var(--ink)">Why now:</b> the treasury tooling gap is measured, funders already pay by milestone by hand, and IOG's contracts-library now provides the settings, vesting and multisig pieces this needs.</p>
-  <div class="foot"><span>Tranche</span><span>8</span></div>
+  <div class="foot"><span>Tranche</span><span>10</span></div>
 </section>
 
-<!-- 9 · Roadmap -->
+<!-- 11 · Roadmap -->
 <section class="slide">
   <div class="kicker">Roadmap</div>
   <h2>From a working preprod protocol to real money, safely.</h2>
@@ -259,10 +317,10 @@ td.r, th.r { text-align: right; }
     <div class="card"><div class="step">RISK · CONTRACT BUGS</div><p>97 validator tests (5 run on random transactions) and two internal reviews so far. An external audit and a cap per project come before any real money.</p></div>
     <div class="card"><div class="step">RISK · REGULATION</div><p>Pledges are donations with a refund right, not investments: no profit share. Legal advice per market before mainnet.</p></div>
   </div>
-  <div class="foot"><span>Tranche</span><span>9</span></div>
+  <div class="foot"><span>Tranche</span><span>11</span></div>
 </section>
 
-<!-- 10 · Team and ask -->
+<!-- 12 · Team and ask -->
 <section class="slide dark">
   <div class="kicker">Team and ask</div>
   <h2 style="color:var(--on-dark)">Built end to end by one developer in three days.</h2>
@@ -270,7 +328,7 @@ td.r, th.r { text-align: right; }
     <div>
       <p style="font-family:Newsreader,serif;font-size:52px;line-height:1.1">Nguyễn Quốc Dương</p>
       <p style="font-size:28px;color:var(--on-dark-2);margin-top:14px;line-height:1.5">Validator, transaction library, web app, preprod deployment and docs.<br>github.com/duongnq2798</p>
-      <p style="font-size:24px;color:var(--on-dark-3);margin-top:36px;line-height:1.5">Along the way: 16 notes on the Cardano dev stack, four of them sent to cardano-init as issues (#174–#177), and a two-minute film (docs/media).</p>
+      <p style="font-size:24px;color:var(--on-dark-3);margin-top:36px;line-height:1.5">Along the way: 16 notes on the Cardano dev stack, four of them sent to cardano-init as issues (#174–#177), a two-minute film (docs/media) and a wallet walkthrough (vimeo.com/1254789017).</p>
     </div>
     <div>
       <div class="step" style="color:var(--back-on-dark)">WHAT WOULD MOVE TRANCHE FORWARD</div>
@@ -284,7 +342,7 @@ td.r, th.r { text-align: right; }
   <div class="foot"><span>tranche-bay.vercel.app</span><span>github.com/duongnq2798/tranche</span></div>
 </section>
 
-<!-- 11 · Questions we expect -->
+<!-- 13 · Questions we expect -->
 <section class="slide">
   <div class="kicker">Questions we expect</div>
   <h2>The hard ones, answered plainly.</h2>
@@ -293,7 +351,7 @@ td.r, th.r { text-align: right; }
     <div class="card"><div class="step">WHAT IF TRANCHE DISAPPEARS?</div><p>Nothing is lost. The money sits in the contract, not with us. Refunds, approvals and claims need no Tranche server, and the open-source library and CLI do every action. A missed review lets anyone end the payouts so backers refund.</p></div>
     <div class="card"><div class="step">WHY NOT A MULTISIG, OR A GRANT TREASURY?</div><p>Both hold all of the money and pay by hand. Tranche releases only the approved share, streams it, and gives backers a refund right that needs no one's permission. A grant programme can run its own instance as its payout rail.</p></div>
   </div>
-  <div class="foot"><span>Tranche</span><span>11</span></div>
+  <div class="foot"><span>Tranche</span><span>13</span></div>
 </section>
 
 </body>
