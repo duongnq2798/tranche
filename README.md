@@ -108,27 +108,27 @@ Every value can be checked on [preprod Cardanoscan](https://preprod.cardanoscan.
 
 | What | Value |
 |---|---|
-| Tranche validator (spend + mint), script hash and token policy id | `b14f8cea422e244d0ca58e0c9465993047bfc3fcda055d908b918d72` |
-| Tranche script address (campaigns and pledge orders) | [`addr_test1wzc5lr82gghzgngv5k8qe9r9nycy007rlndq2hvs3wgc6us5y52ac`](https://preprod.cardanoscan.io/address/addr_test1wzc5lr82gghzgngv5k8qe9r9nycy007rlndq2hvs3wgc6us5y52ac) |
+| Tranche validator (spend + mint), script hash and token policy id | `99f6e90d7f86c3cc05a7c1ef87a9dba9715534388164e010cc63efac` |
+| Tranche script address (campaigns and pledge orders) | [`addr_test1wzvld6gd07rv8nq95lq7lpafmw5hz4f58zqkfcqse337ltqgk2grr`](https://preprod.cardanoscan.io/address/addr_test1wzvld6gd07rv8nq95lq7lpafmw5hz4f58zqkfcqse337ltqgk2grr) |
 | Settings (contracts-library), NFT policy id | `280ffd428e39461a7754b7ccb7a11c4e59a2b6e3b07615566aa5734a` |
 | Settings NFT token name | `73657474696e6773` ("settings") |
 | Settings script address | [`addr_test1wq5qll2z3cu5vxnh2jmuedapr389ng4kuwc8v92kd2jhxjshqscv6`](https://preprod.cardanoscan.io/address/addr_test1wq5qll2z3cu5vxnh2jmuedapr389ng4kuwc8v92kd2jhxjshqscv6) |
 | Settings launch transaction | [`7375843109951fe0c1c6d69dec8ae1174c0e55a600fd88516b15f0e293e13270`](https://preprod.cardanoscan.io/transaction/7375843109951fe0c1c6d69dec8ae1174c0e55a600fd88516b15f0e293e13270) |
 | Settings admin key hash (proposes and applies changes, 1 h delay) | `4a7cf8a8d18c2a27e226640421c7e39de375dd027d1031ad77746414` |
-| Tranche reference script (read by every transaction; the address can never be spent from) | [`58ec58dc…#0`](https://preprod.cardanoscan.io/transaction/58ec58dc7812778f05b611edd1a01684d8c9050275e608a63259ef4a8f7a0202) at `addr_test1wp8v2rexyjaxyppmaezyfz7fkwy059ewpde7l9xr4vhcp9qvrkvl0` |
+| Tranche reference script (read by every transaction; the address can never be spent from) | [`ff035660…#0`](https://preprod.cardanoscan.io/transaction/ff0356605dc0b3ef07b659e182ad29c7dcc7a732a8a5e0785dcc4f1c573fb6be) at `addr_test1wp8v2rexyjaxyppmaezyfz7fkwy059ewpde7l9xr4vhcp9qvrkvl0` |
 | Linear vesting (contracts-library), script hash | `22de5b9b3db7c2e9f7cef943d5c8a6e667193114328c9676276a8bb1` |
 | Linear vesting script address (released tranches stream from here) | [`addr_test1wq3dukum8kmu960hemu584wg5mnxwxf3zsege9nkya4ghvg0mmkaq`](https://preprod.cardanoscan.io/address/addr_test1wq3dukum8kmu960hemu584wg5mnxwxf3zsege9nkya4ghvg0mmkaq) |
 
 Protocol parameters: not paused, 1% fee on each approved payout, minimum pledge 5 ADA, at most 10 milestones per project.
 
-Four projects run on this deployment:
+The first version of the contract (policy `b14f8cea422e244d0ca58e0c9465993047bfc3fcda055d908b918d72`, before projects could choose their currency) ran four projects under the same Settings instance. Their transactions stay on chain, and their reviewers' records still count on the site:
 
 | Project | What happened |
 |---|---|
-| [A public test project](https://tranche-bay.vercel.app/p/7375843109951fe0c1c6d69dec8ae1174c0e55a600fd88516b150001) | Open for pledges, so anyone can try the flow. Its reviewer is the creator's own wallet, and the page says so. |
-| [A project that delivers](https://tranche-bay.vercel.app/p/a58e78b1c644d68113510c52e750b40dc1ac44eddddcf8c4a73a0001) | Two backers, 110 ADA. Both milestones approved; the creator was paid in two streams. |
-| [A project that stops halfway](https://tranche-bay.vercel.app/p/d87e65447d3d67096572130609c0a2b8dcdb6755c4eb53abd10d0001) | First milestone paid, second rejected. The backers took back the other 60 ADA, 18 and 42 ADA, in proportion to their pledges. |
-| [A project a committee reviews](https://tranche-bay.vercel.app/p/5e6f0844f0417df83081ba3f43fed5a85516194d6d212e6595df0002) | Any 2 of 3 reviewers must sign. Milestone 1 was approved by two of them; milestone 2 is open for review until 23 December 2026. |
+| A public test project | Open for pledges, so anyone could try the flow. Its reviewer was the creator's own wallet. |
+| A project that delivers | Two backers, 110 ADA. Both milestones approved; the creator was paid in two streams. |
+| A project that stops halfway | First milestone paid, second rejected. The backers took back the other 60 ADA, 18 and 42 ADA, in proportion to their pledges. |
+| A project a committee reviews | Any 2 of 3 reviewers must sign. Milestone 1 was approved by two of them; milestone 2 is open for review until 23 December 2026. |
 
 Every transaction of those runs is listed in the [testing report](docs/TESTING_REPORT.md).
 

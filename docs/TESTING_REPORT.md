@@ -63,10 +63,12 @@ just test-integration
 
 ## On preprod: the full lifecycle
 
+The preprod runs in this section and the next four used the first version of the contract (policy `b14f8cea422e244d0ca58e0c9465993047bfc3fcda055d908b918d72`), before projects could choose their currency. The current version shares its Settings instance; its own preprod runs are listed under "On preprod: raised in a stablecoin".
+
 `off-chain/scripts/preprod-lifecycle.ts` ran every action of the protocol on preprod against the deployment in the README, with four separate wallets: the creator (the deploy wallet), a reviewer, and two backers. Each hash below links to the transaction; the full log is `off-chain/deployments/preprod-lifecycle.json`.
 
-- **Campaign A** [`a58e78b1c644…`](https://tranche-bay.vercel.app/p/a58e78b1c644d68113510c52e750b40dc1ac44eddddcf8c4a73a0001) completed: 110 ADA raised, 110 ADA released in two milestones.
-- **Campaign B** [`d87e65447d3d…`](https://tranche-bay.vercel.app/p/d87e65447d3d67096572130609c0a2b8dcdb6755c4eb53abd10d0001) failed at milestone 2: 40 ADA released, then the backers took back the other 60 ADA, exactly 30:70 like their shares. Pool and shares ended at 0.
+- **Campaign A** `a58e78b1c644…` completed: 110 ADA raised, 110 ADA released in two milestones.
+- **Campaign B** `d87e65447d3d…` failed at milestone 2: 40 ADA released, then the backers took back the other 60 ADA, exactly 30:70 like their shares. Pool and shares ended at 0.
 
 ```bash
 cd off-chain && npx tsx scripts/preprod-lifecycle.ts
@@ -106,7 +108,7 @@ What the numbers show:
 `off-chain/scripts/preprod-committee.ts` ran a project reviewed by a 2-of-3 committee. The committee is the reviewer wallet of the lifecycle run plus two new wallets that only sign and hold nothing. Its membership is frozen. The full log, with the committee's deployment, is `off-chain/deployments/preprod-committee.json`.
 
 - **Committee** id `abe52cd1609e7659b4e3f07f596feb53e76cb4bcf8c753b028e87ab2` (the policy id of its wallet NFT), any 2 of 3 members.
-- **Project** [`5e6f0844f041…`](https://tranche-bay.vercel.app/p/5e6f0844f0417df83081ba3f43fed5a85516194d6d212e6595df0002): 55 ADA raised, milestone 1 approved by two members, 27.5 ADA released, 27.5 ADA held for backers. Milestone 2 stays open for review until 23 December 2026.
+- **Project** `5e6f0844f041…`: 55 ADA raised, milestone 1 approved by two members, 27.5 ADA released, 27.5 ADA held for backers. Milestone 2 stays open for review until 23 December 2026.
 
 ```bash
 cd off-chain && npx tsx scripts/preprod-committee.ts
@@ -143,7 +145,7 @@ Before the pledge, `just -f off-chain/Justfile keeper --once` on the same deploy
 
 The browser never holds a provider key: it builds transactions with the same library and reaches the chain only through the app's `/api/chain`. To test that path without clicking through a wallet extension, `frontend/scripts/proxy-check.ts` ran the app's own `ProxyProvider` and the Tranche library against a production build of the app, with a mnemonic wallet in place of the CIP-30 wallet. It used 296 proxy calls.
 
-On the public test project [`7375843109…`](https://tranche-bay.vercel.app/p/7375843109951fe0c1c6d69dec8ae1174c0e55a600fd88516b150001):
+On the public test project `7375843109…`:
 
 | Step | Transaction |
 |---|---|
