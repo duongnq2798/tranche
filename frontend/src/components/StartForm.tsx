@@ -457,6 +457,11 @@ export function StartForm({
               )}
             </>
           )}
+          {w.config.network === "mainnet" && (
+            <p className="real-money" role="note">
+              <b>This is Cardano mainnet: backers will send real money.</b> The contracts have automated tests and preprod runs, but no independent audit yet. Use amounts you could afford to lose. <Link href="/protection">What protects you</Link>
+            </p>
+          )}
           <p className="fineprint">
             Everything you write here is stored publicly on Cardano with the launch and cannot be edited later. The money plan and the reviewer are
             fixed by the contract.

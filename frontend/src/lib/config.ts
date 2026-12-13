@@ -24,6 +24,17 @@ export const DEMO_VIDEO_URL = "https://vimeo.com/1254789017";
 export const DEMO_VIDEO_EMBED =
   "https://player.vimeo.com/video/1254789017?h=47403dec34&dnt=1&autoplay=1&title=0&byline=0&portrait=0";
 
+/**
+ * The same app on each network. The header links from one to the other; set
+ * NEXT_PUBLIC_PREPROD_URL / NEXT_PUBLIC_MAINNET_URL to override.
+ */
+export const NETWORK_SITES: Partial<Record<PublicConfig["network"], string>> = {
+  preprod: process.env.NEXT_PUBLIC_PREPROD_URL || "https://tranche-bay.vercel.app",
+  mainnet: process.env.NEXT_PUBLIC_MAINNET_URL || "https://tranche-mainnet.vercel.app",
+};
+
+export const networkName = (n: PublicConfig["network"]) => (n === "mainnet" ? "Mainnet" : n === "preprod" ? "Preprod" : "Preview");
+
 export function explorerTx(network: PublicConfig["network"], hash: string): string {
   const host = network === "mainnet" ? "cardanoscan.io" : `${network}.cardanoscan.io`;
   return `https://${host}/transaction/${hash}`;
@@ -43,7 +54,8 @@ export const STABLECOINS: Record<PublicConfig["network"], { unit: string; ticker
   // Moneta's test USDM, from their faucet at tusdm.moneta.global.
   preprod: [{ unit: "e675b46e4d2242c991a8932a99db3044e80515ae14b4c4ccf6b3f4c90014df10745553444d", ticker: "tUSDM", about: "Moneta's test dollar (USDM on mainnet)" }],
   preview: [],
-  mainnet: [],
+  // Moneta's USDM, a fiat-backed dollar stablecoin native to Cardano.
+  mainnet: [{ unit: "c48cbb3d5e57ed56e276bc45f99ab39abe94e6cd7ac39fb402da47ad0014df105553444d", ticker: "USDM", about: "Moneta's dollar stablecoin" }],
 };
 
 export function stablecoinsOn(network: PublicConfig["network"]) {

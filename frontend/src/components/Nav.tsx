@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { useWallet } from "@/lib/client/wallet";
+import { NETWORK_SITES, networkName } from "@/lib/config";
 
 import { Logo } from "./bits";
 import { DemoVideo } from "./DemoVideo";
@@ -29,8 +30,9 @@ export function Nav() {
       <div className="nav-inner">
         <Link className="logo" href="/" aria-label="Tranche home">
           <Logo />
-          TRANCHE
+          <span className="logo-word">TRANCHE</span>
         </Link>
+        <NetworkSwitch />
         <nav className="nav-links" aria-label="Main">
           {LINKS.map((l) => (
             <Link key={l.href} href={l.href} aria-current={path === l.href ? "page" : undefined}>
@@ -44,6 +46,27 @@ export function Nav() {
         </div>
       </div>
     </header>
+  );
+}
+
+/** Which network this copy of the app runs on, and a link to the other one. */
+function NetworkSwitch() {
+  const w = useWallet();
+  const path = usePathname();
+  const net = w.config.network;
+  const other = net === "mainnet" ? "preprod" : "mainnet";
+  const site = NETWORK_SITES[other];
+  const label = networkName(net);
+  if (!site) return <span className="net-chip" data-net={net}>{label}</span>;
+  // A project lives on one network only, so its page sends you to the other network's list.
+  const to = site + (path.startsWith("/p/") ? "/explore" : path);
+  return (
+    <a className="net-chip" data-net={net} href={to} title={`Switch to ${networkName(other)}`} aria-label={`${label}. Switch to ${networkName(other)}`}>
+      {label}
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7" />
+      </svg>
+    </a>
   );
 }
 

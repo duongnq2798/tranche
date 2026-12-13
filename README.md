@@ -16,12 +16,14 @@
 
 **Back the work, not the promise.** Tranche is crowdfunding where the money is paid out one milestone at a time. Backers' money, in ADA or in a dollar stablecoin such as USDM, stays in a Cardano smart contract. The creator receives each part only after a reviewer, named before anyone pledges, approves that milestone. If the goal is missed, a milestone is rejected, or a review is late, every backer takes back their share of what was not paid.
 
-**Try it:** https://tranche-bay.vercel.app (Cardano preprod, test ADA only)
+**Try it:** https://tranche-bay.vercel.app (Cardano preprod, test ADA and tUSDM)
+
+**Live on mainnet:** https://tranche-mainnet.vercel.app (real ADA and USDM; the contracts have no independent audit yet). The header switches between the two.
 
 | | |
 |---|---|
 | **109** contract tests, 5 on random inputs | **62 / 62** off-chain tests in the devnet run, four full campaigns included, one in a test dollar |
-| **4** real projects run on preprod | **2 of 3** committee approval, signed on chain |
+| **6** real projects run on preprod, 2 of them in tUSDM | **Mainnet**: the same contract deployed, ADA or USDM |
 
 ## Watch the two-minute film
 
@@ -140,6 +142,21 @@ The first version of the contract (policy `b14f8cea422e244d0ca58e0c9465993047bfc
 | A project a committee reviews | Any 2 of 3 reviewers must sign. Milestone 1 was approved by two of them; milestone 2 is open for review until 23 December 2026. |
 
 Every transaction of those runs is listed in the [testing report](docs/TESTING_REPORT.md).
+
+## Live on mainnet
+
+The same contract runs on Cardano mainnet, deployed on 13 December 2026 by `off-chain/scripts/mainnet-deploy.ts` from a wallet used only for deploying. It cost 46.95 ADA: 5 ADA held by the Settings instance, 41.06 ADA locked with the reference script, and 0.89 ADA in fees. The web app at [tranche-mainnet.vercel.app](https://tranche-mainnet.vercel.app) offers ADA and USDM, Moneta's dollar stablecoin, and says at the pledge and launch steps that the money is real and the contracts are not audited yet.
+
+| What | Value |
+|---|---|
+| Tranche validator, script hash and token policy id | `180c6cba382f78325f27ba2afd9988489fc3dd3ccb4ed0607c8fe742` |
+| Tranche script address | [`addr1wyvqcm968qhhsvjly7az4lve3pyfls7a8n95a5rq0j87wssssd76j`](https://cardanoscan.io/address/addr1wyvqcm968qhhsvjly7az4lve3pyfls7a8n95a5rq0j87wssssd76j) |
+| Settings launch transaction | [`b69e46f32edf…`](https://cardanoscan.io/transaction/b69e46f32edf1d04da4693537271a6a01d653a274dcb2ee9de34f3578d649ac9) |
+| Settings admin key hash (1 h delay on any change) | `a526660c21dbffd88aacf58f1151a330b22f1d583df98ebae09d560c` |
+| Tranche reference script | [`2068f71483d4…#0`](https://cardanoscan.io/transaction/2068f71483d4e662067e773c0b28f981e9698b685cdda3ba6e70da62a81057f7) |
+| USDM (policy id + asset name) | `c48cbb3d5e57ed56e276bc45f99ab39abe94e6cd7ac39fb402da47ad` `0014df105553444d` |
+
+Protocol parameters are the same as on preprod: 1% fee on each approved payout, minimum pledge 5 ADA, at most 10 milestones. The record is `off-chain/deployments/mainnet.json`.
 
 ## Share cards
 

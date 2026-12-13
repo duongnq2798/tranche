@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 // The side panel of a project: what the connected person can do now, given
 // the campaign's phase and their role in it. Every action is one transaction.
 import { useCallback, useEffect, useState } from "react";
@@ -154,6 +155,11 @@ function PledgeBox({ c, min, deposit, connected }: { c: CampaignView; min: bigin
         <div style={{ marginTop: 14 }}>
           <ConnectInline why="Connect a Cardano wallet to back this project." />
         </div>
+      )}
+{w.config.network === "mainnet" && (
+        <p className="real-money" role="note">
+          <b>This is Cardano mainnet: pledges are real money.</b> The contracts have automated tests and preprod runs, but no independent audit yet. Use amounts you could afford to lose. <Link href="/protection">What protects you</Link>
+        </p>
       )}
       <div className="fineprint" id="pledge-help">
         Goal not reached when collection closes? Everyone takes their pledge back. A milestone fails later? You take back your share of what was
