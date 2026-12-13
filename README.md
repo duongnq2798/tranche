@@ -10,6 +10,7 @@
   <a href="#see-it-with-a-real-wallet">Wallet walkthrough</a> ·
   <a href="#try-it-in-five-minutes">Try it</a> ·
   <a href="#run-it-yourself">Run it yourself</a> ·
+  <a href="#how-it-is-built">How it is built</a> ·
   <a href="spec/tranche.md">Specification</a>
 </p>
 
@@ -189,7 +190,7 @@ just build    # contract first (it writes blueprint/plutus.json), then the libra
 just test     # contract tests, library tests, web app tests, then the end-to-end test on a local devnet
 ```
 
-The end-to-end test starts a throwaway Yaci devnet, runs two full projects through it (one completes, one fails and refunds), and shuts it down. Without Yaci DevKit installed it is skipped; set `CARDANO_INIT_REQUIRE_DEVNET=1` to make a skip fail instead.
+The end-to-end test starts a throwaway Yaci devnet, runs four whole projects through it (one delivers, one fails and refunds, one reviewed by a committee, one raised in a test dollar), and shuts it down. Without Yaci DevKit installed it is skipped; set `CARDANO_INIT_REQUIRE_DEVNET=1` to make a skip fail instead.
 
 ### The web app
 
@@ -236,23 +237,175 @@ npx tsx src/cli.ts committee-sign vote-<…>.json                              #
 
 ## How it is built
 
+### Architecture
+
+```
+ ┌──────────────────────────── browser ─────────────────────────────┐
+ │  Next.js pages, rendered on the server from chain data           │
+ │  CIP-30 wallet ──────────────── Tranche transaction builders     │
+ └───────────────┬──────────────────────────────────────────────────┘
+                 │ POST /api/chain: a fixed list of read, evaluate and submit calls
+ ┌───────────────▼───────────────┐      ┌───────────────────────────┐
+ │ Next.js server (Vercel)       │◀─────│ Vercel Cron, every 2 min: │
+ │ the provider key lives here   │      │ /api/keeper (optional)    │
+ └───────────────┬───────────────┘      └───────────────────────────┘
+                 │ Demeter, Koios or Blockfrost
+ ┌───────────────▼──────────────────────────────────────────────────┐
+ │ Cardano (preprod, and mainnet)                                   │
+ │  Tranche multivalidator ── reads ──▶ Settings (contracts-library)│
+ │     │ approve: each payout goes to                               │
+ │     └────────────▶ Linear vesting (contracts-library)            │
+ │  Reviewer: one key, a script, or a smart wallet (M of N)         │
+ └──────────────────────────────────────────────────────────────────┘
+```
+
+- **No backend and no database.** Money terms and state live in the campaign's datum. Text (title, summary, milestone names, reviewer notes) is transaction metadata under label 8754, split into 64-byte pieces and cleaned of control and bidirectional characters when read (`off-chain/src/metadata.ts`).
+- **One transaction library everywhere.** `off-chain/src/tranche.ts` builds every transaction. The command line, the devnet test and the web app all call it, so there is one source of truth for what a transaction looks like.
+- **The provider key never reaches the browser.** The browser sends chain calls to `/api/chain`, which allows a fixed list (`frontend/src/server/chain-allowlist.ts`) and caps the body at 256 KB.
+- **A transaction is shown as done only when the chain has it.** The page goes from building, to signing in the wallet, to sent, and shows confirmed only once the provider returns the transaction's outputs.
+
+### On chain: one validator, two tokens
+
+One Aiken multivalidator (`on-chain/validators/campaign.ak`, logic in `on-chain/lib/tranche/logic.ak`) holds every campaign and every pledge order, and mints Tranche's tokens. Its policy id is therefore its script hash. It is parameterised by its Settings instance and by the vesting script hash, so a deployment cannot be pointed at a fake fee setting or a fake stream.
+
+| Token | Name | Supply |
+|---|---|---|
+| Project NFT | `"c" ++ campaign_id` | One per project. Minted at launch, burned at close. |
+| Share token | `"s" ++ campaign_id` | One per pledged unit of the project's currency (one per lovelace, or one per micro-dollar). Minted when pledges join the pot, burned by a refund. Transferable. |
+
+`campaign_id` comes from a UTxO that launch spends, so it can never be reused. A project is one UTxO holding its NFT and a datum in two parts:
+
+- **Terms**, fixed at launch and never changed: creator, reviewer, currency, goal, deadline, milestones (each a share of the goal and a review date), stream length, and the fee copied from Settings.
+- **State**, rewritten by each step: `raised`, `released`, `pool`, `shares` and `status`.
+
+Every step spends exactly one project UTxO and recreates it with an exact value and an exact datum, so the validator never trusts what a transaction builder claims.
+
+### The steps
+
+```
+            Launch
+              │
+              ▼
+        Fundraising ──Batch──▶ Fundraising
+         │       │
+ Finalize│       │ CreatorCancel, or Finalize with the goal missed
+ goal met│       ▼
+         │     Failed ──Refund──▶ Failed ──(no shares left)──▶ Close
+         ▼       ▲
+     Active{0} ──Approve──▶ Active{1} … ──Approve (last)──▶ Completed ──▶ Close
+         │                     │
+         └──────Reject─────────┴──▶ Failed
+```
+
+| Step | Who may send it | Main rule |
+|---|---|---|
+| Launch | the creator | Settings not paused; fee at most 5%; milestone shares sum to 100%, each at least 10 ADA (or 10 dollars); review dates after the deadline and in order. |
+| Pledge order | any backer | A separate UTxO, so any number of backers can pledge in the same block. Runs no script; cancellable until it joins the pot. |
+| Batch | anyone | Folds many orders into the pot before the deadline and mints each backer's shares to their own address. Every amount and output is pinned, so whoever sends it can take or redirect nothing. |
+| Finalize | anyone, after the deadline | Active if the goal was met, otherwise Failed. |
+| Approve | the reviewer, before the milestone's date | Releases exactly that milestone's share: the fee to the protocol, the rest into a linear vesting stream to the creator, starting within an hour of the approval. |
+| Reject | the reviewer, or anyone once the date has passed | The project fails; nothing more is released. |
+| Refund | any share holder | Burns shares for the same fraction of the pool. The last holder takes the remainder, so rounding never strands money. |
+| Close | the creator | Only when the pool is empty; burns the NFT and returns the reserve locked at launch (at least 5 ADA). |
+
+The full rules, with every field and validity range, are in [spec/tranche.md](spec/tranche.md).
+
+### Rules the validator enforces
+
+Each rule below names tests that break it on purpose and expect the validator to refuse ([spec/tranche.md](spec/tranche.md#invariants) lists them all).
+
+1. **Value is conserved.** The pool always equals raised minus released minus refunded, and each step fixes the project's value exactly (`approve_fails_releasing_too_much`, `prop_milestones_release_exactly_what_was_raised`).
+2. **Shares match the money.** One share per pledged unit, minted only by Batch and burned only by Refund (`batch_fails_when_extra_shares_are_minted`, `prop_batch_mints_one_share_per_pledged_lovelace`).
+3. **Every payout is authorized and bounded:** the reviewer signs, before the milestone's date, and no more than that milestone's share leaves (`approve_fails_without_reviewer`, `approve_fails_after_milestone_deadline`).
+4. **Payouts go to the creator through library vesting,** and a stream cannot be backdated (`approve_fails_with_wrong_beneficiary`, `approve_fails_with_backdated_stream`).
+5. **Refunds are pro rata,** for any number of backers in any order (`prop_refunds_drain_the_pool_exactly_and_fairly`).
+6. **Terms never change** after launch.
+7. **Settings can never lock or reprice money already raised.** Only Launch and Batch read it (`approve_ignores_later_settings_changes`).
+8. **No double satisfaction.** One project per transaction, and distinct outputs for each backer, stream, fee and project (`two_campaigns_in_one_tx_fail`).
+9. **The fee is capped at 5%** by the validator, whatever Settings says (`prop_launch_respects_the_fee_cap`).
+10. **Only the creator launches under their name** (`launch_fails_without_creator_signature`).
+11. **A project's currency is never confused with ADA** (`usd_approve_fails_when_the_fee_is_paid_in_ada`, and seven more).
+
+### Decisions and their trade-offs
+
+- **Pledges are batched.** A project is one UTxO, which can be spent once per block. Backers never touch it: each pledge is its own UTxO, and anyone can fold many of them in at once. Refunds still go through the project, one per block, which is fine because they happen once, at the end.
+- **A late review fails the project.** A reviewer who disappears can only end it, never trap the money.
+- **The fee is copied into each project at launch.** A later change to Settings, a pause, or even a broken Settings UTxO cannot reprice or block a live project. A fee change only affects new projects.
+- **Pause stops new money only.** It blocks Launch and Batch, never an approval, a rejection, a refund or a close.
+- **Released money is the creator's.** There is no claw-back; backers are protected on what has not been released, and the app says so in plain words.
+- **The script is read, not carried.** It is published once as a reference script at an address no transaction can spend from (a native script valid only before slot 0), so nobody, the deployer included, can remove it.
+- **Committees are frozen at birth.** A committee is a contracts-library smart wallet plus a Settings instance holding its members and threshold. Tranche gives that Settings a propose credential nobody can satisfy, so the members backers read can never be swapped. The cost: a lost key cannot be replaced, so a threshold should tolerate one (2 of 3, 3 of 5).
+- **A reviewer's record is read from the chain,** not kept anywhere: the site walks every project NFT ever minted and counts, per reviewer, the milestones approved, rejected and left past their date (`frontend/src/server/history.ts`).
+- **A keeper, not an operator.** Batch, Finalize and an overdue Reject need no particular signer. The keeper (`off-chain/src/keeper.ts`) plans what is due from chain state alone, sends one transaction a round, and has no power a visitor lacks. If it stops, every button it presses is still on the project page.
+
+More in [docs/DESIGN.md](docs/DESIGN.md).
+
+### Size and cost on preprod
+
+Measured on preprod, with the script read from its reference output ([testing report](docs/TESTING_REPORT.md#with-the-reference-script)):
+
+| Transaction | Size | Fee | Before the reference script |
+|---|---|---|---|
+| Pledge 5 ADA (runs no script) | 427 bytes | 0.17 ADA | the same |
+| Cancel a pledge | 469 bytes | 0.32 ADA | 9,358 bytes, 0.57 ADA |
+| Batch 8 pledges | 2,578 bytes | 0.66 ADA | 11,472 bytes, 0.92 ADA |
+
+A batch of 8 uses 17.3% of the per-transaction memory limit, and each extra pledge about 1.9% more, so roughly 50 pledges fit in one batch. Every other step stays under 3% of the limits.
+
+### Tests
+
+| Layer | Command | What it covers |
+|---|---|---|
+| Validator | `just test-on-chain` | 109 Aiken tests: 104 that each break one rule, 12 of them for projects raising a token, and 5 property tests on random amounts, 100 cases each per run. |
+| Library | `just test-off-chain` | 61 unit tests: datum round trips, money math, metadata, Settings, committees (including a real preprod committee vote), the keeper's plan, share balances. |
+| End to end | `just test-integration` | A fresh Yaci devnet with seven wallets runs four whole projects: one delivers, one stops halfway and refunds 18 and 42 ADA while the protocol is paused, one is reviewed by a 2-of-3 committee, one raises a test dollar. The keeper finalizes. |
+| Web app | `just test-frontend` | 38 tests: money math per currency, the launch-form rules, reviewer records, the chain-proxy allowlist. |
+| Preprod | by hand and by script | 6 projects with separate wallets for creator, backers and reviewers: 4 on the first contract version (one reviewed by a 2-of-3 committee) and 2 in tUSDM on the current one. Also the keeper on a schedule, the web app's chain proxy, and a real Lace wallet in Chrome. Every transaction is listed in the [testing report](docs/TESTING_REPORT.md). |
+
+`just test` runs the first four in order. Recording the Lace walkthrough found one bug the scripted tests had missed (a balance counted twice); it was fixed with a test.
+
+### Security
+
+Two internal reviews, written up in [docs/SECURITY_REVIEW.md](docs/SECURITY_REVIEW.md). The first found seven problems in the validator, all fixed before preprod, each with a test that guards it. The second, after committees and the keeper, found none serious in the validator and eight in the library, command line and web app, two of them high (blind committee signing, an unverified committee display). All eight were fixed.
+
+What Tranche trusts, and where its protection stops:
+
+- **The reviewer** is trusted to judge honestly. Committees and the public record lower the risk; they do not remove it. A creator may name themselves reviewer, and the project page says so.
+- **The protocol admin** can pause new launches and batches, and set the fee for new projects, up to 5%, after a one-hour delay. The admin cannot touch money already in a project. The admin key is a single key today.
+- **No external audit yet,** and contracts-library 0.2.0 is pre-release. See [Status](#status).
+
+### Repository
+
 | Folder | What is in it |
 |---|---|
-| `on-chain/` | The Aiken validator: one script holds every project and pledge, and mints the project NFTs and backers' share tokens. |
-| `off-chain/` | A TypeScript library (MeshJS) that builds every transaction, plus a command line. The web app uses the same library. |
-| `frontend/` | The Next.js web app. |
-| `devnet/` | The local Yaci devnet used by the end-to-end test. |
-| `spec/` | The protocol specification: every rule the validator enforces. |
-| `docs/` | Design, security review, testing report, self-assessment and business model. |
+| `on-chain/` | The Aiken validator (`validators/campaign.ak`, `lib/tranche/`) and its 109 tests (`validators/campaign.test.ak`). Builds `blueprint/plutus.json`. |
+| `off-chain/` | The TypeScript library (MeshJS): `tranche.ts` builds every transaction, `settings.ts` drives Settings, `committee.ts` sets up and signs for committees, `keeper.ts` plans the housekeeping, `cli.ts` is the command line. `deployments/` records every deployment and preprod run. |
+| `frontend/` | The Next.js web app: pages in `src/app/`, chain reads, the proxy allowlist and the keeper route in `src/server/`, rules mirrored from the validator in `src/lib/terms.ts`. |
+| `devnet/` | The Yaci devnet used by the end-to-end test. |
+| `spec/` | The protocol specification: every rule the validator enforces, and the tests that cover it. |
+| `docs/` | Design, security review, testing report, self-assessment, notes on the dev stack, and the business model. |
 | `pitch/` | The business pitch and the product deck, as PDF. |
 
-Tranche uses three contracts from IOG's [contracts-library](https://github.com/input-output-hk/contracts-library):
+### Built here, and built on
 
-- **Settings** holds the protocol parameters. A change waits an hour before it applies.
-- **Linear vesting** streams every approved payout.
-- **Smart wallet** lets an M-of-N committee act as a project's reviewer. Tranche sets committees up with their members frozen, so backers know who decides.
+Everything in this repository after its first commit was written during the hackathon, from 10 to 13 December 2026.
 
-The project was scaffolded with [cardano-init](https://github.com/input-output-hk/cardano-init) (`--contracts-library`, Yaci devnet); its first commit is that scaffold. `AGENTS.md` is cardano-init's guide for coding assistants working in this repository.
+**Written for Tranche:** the validator and its tests; the transaction library and command line; the committee set-up and signing flow; the keeper; the web app, with its chain proxy, reviewer records, launch form and share cards; the deployments to preprod and mainnet; the specification and the docs.
+
+**Used as it is, not modified:**
+
+| Work | Used for |
+|---|---|
+| [cardano-init](https://github.com/input-output-hk/cardano-init) | The first commit is its scaffold (`--contracts-library`, Yaci devnet): the component layout, Justfiles, the `.env` seam, the blueprint contract and `AGENTS.md`. The generated gift-card example was replaced by Tranche. |
+| [contracts-library](https://github.com/input-output-hk/contracts-library) 0.2.0 | Settings (`settings_typed`), linear vesting and the smart wallet, through `input-output-hk/contracts-library-aiken` on chain and `@contracts-library/meshjs` off chain. Settings and vesting run as the library's precompiled validators. |
+| [Aiken](https://aiken-lang.org) and its stdlib | The validator's language and standard library. |
+| [MeshJS](https://meshjs.dev) 2.0.1 | Transaction building, CIP-30 wallets and providers. |
+| [Next.js](https://nextjs.org), React | The web app. |
+| [Yaci DevKit](https://devkit.yaci.xyz) | The local devnet for the end-to-end test. |
+| Newsreader and Be Vietnam Pro | Fonts, under the SIL Open Font License. |
+| [Pexels](https://www.pexels.com) photos | Illustrations on the site, each listed in `frontend/public/img/CREDITS.md`. |
+
+What got in the way while using cardano-init and contracts-library, with the issues filed upstream, is in [docs/DEVX_NOTES.md](docs/DEVX_NOTES.md).
 
 ## Read more
 
@@ -270,4 +423,4 @@ Tranche runs on preprod with test ADA and tUSDM, and the same contract has been 
 
 ## Credits
 
-Built on [Aiken](https://aiken-lang.org), [MeshJS](https://meshjs.dev), IOG's [contracts-library](https://github.com/input-output-hk/contracts-library) and [cardano-init](https://github.com/input-output-hk/cardano-init), with [Yaci DevKit](https://devkit.yaci.xyz) for local testing. Fonts: Newsreader and Be Vietnam Pro, both under the SIL Open Font License.
+Built on [Aiken](https://aiken-lang.org), [MeshJS](https://meshjs.dev), IOG's [contracts-library](https://github.com/input-output-hk/contracts-library) and [cardano-init](https://github.com/input-output-hk/cardano-init), with [Yaci DevKit](https://devkit.yaci.xyz) for local testing. The full list of what Tranche reuses, and how, is in [Built here, and built on](#built-here-and-built-on).
