@@ -4,7 +4,8 @@
 
 <p align="center">
   <b>Crowdfunding that pays the creator one milestone at a time, on Cardano.</b><br>
-  <a href="https://tranche-bay.vercel.app">Live app</a> ·
+  <a href="https://tranche-bay.vercel.app">Live app (preprod)</a> ·
+  <a href="https://tranche-mainnet.vercel.app">Mainnet</a> ·
   <a href="#watch-the-two-minute-film">Film</a> ·
   <a href="#see-it-with-a-real-wallet">Wallet walkthrough</a> ·
   <a href="#try-it-in-five-minutes">Try it</a> ·
@@ -82,8 +83,8 @@ You need a Cardano wallet in your browser and some free test ADA. Nothing here h
 1. **Install a wallet** such as [Lace](https://www.lace.io) or [Eternl](https://eternl.io), and create a new wallet.
 2. **Switch it to preprod**, the Cardano test network (in Lace: Settings → Network → Preprod).
 3. **Get test ADA** from the [Cardano faucet](https://docs.cardano.org/cardano-testnets/tools/faucet). Choose *Preprod*, paste your wallet address, and wait a minute.
-4. **Open https://tranche-bay.vercel.app**, press *Connect wallet*, and open the public test project.
-5. **Back it with 5 ADA.** Your wallet shows the transaction before you sign it. The pledge joins the project's pot when the next round of pledges is added; until then you can cancel it.
+4. **Open https://tranche-bay.vercel.app**, press *Connect wallet*, and open a project on the explore page.
+5. **Back it with 5 ADA**, or with tUSDM from [Moneta's faucet](https://tusdm.moneta.global) on a project that raises in tUSDM. Your wallet shows the transaction before you sign it. The pledge joins the project's pot when the next round of pledges is added; until then you can cancel it.
 
 The site's [Help page](https://tranche-bay.vercel.app/help) answers the common questions: fees, refunds, reviewers, and what happens if something goes wrong. To see how your money is protected and where that protection stops, read [How your money is protected](https://tranche-bay.vercel.app/protection). To see what every reviewer has approved, rejected or let run late, read from the chain, open [Reviewers](https://tranche-bay.vercel.app/reviewers).
 
