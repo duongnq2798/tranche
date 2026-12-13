@@ -84,7 +84,7 @@ export default async function Project({ params }: Props) {
               </p>
             )}
             {c.creatorKey === teamKey() && (
-              <p className="p-example">An example project launched by the Tranche team on {net}. Back it with test ADA only.</p>
+              <p className="p-example">An example project launched by the Tranche team on {net}. Back it with {c.currency.unit === "lovelace" ? "test ADA" : c.currency.ticker} only.</p>
             )}
           </div>
           <div className="p-hero-cover">

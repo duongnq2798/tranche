@@ -70,7 +70,7 @@ export default function Protection() {
               </li>
               <li>
                 <span>
-                  <b>It is new software.</b> The contracts have automated tests but have not had an independent security audit yet. It runs on Cardano {config.network}, with test ADA only.
+                  <b>It is new software.</b> The contracts have automated tests but have not had an independent security audit yet. It runs on Cardano {config.network}, with test money only.
                 </span>
               </li>
             </ul>

@@ -41,7 +41,7 @@ export function explorerAddress(network: PublicConfig["network"], address: strin
  */
 export const STABLECOINS: Record<PublicConfig["network"], { unit: string; ticker: string; about: string }[]> = {
   // Moneta's test USDM, from their faucet at tusdm.moneta.global.
-  preprod: [{ unit: "", ticker: "tUSDM", about: "Moneta's test dollar (USDM on mainnet)" }],
+  preprod: [{ unit: "e675b46e4d2242c991a8932a99db3044e80515ae14b4c4ccf6b3f4c90014df10745553444d", ticker: "tUSDM", about: "Moneta's test dollar (USDM on mainnet)" }],
   preview: [],
   mainnet: [],
 };
