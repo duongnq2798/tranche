@@ -60,12 +60,12 @@ Cardano already spends its own treasury this way. Since 2025 Intersect has paid 
 
 ## How it works
 
-```
- Backers ──pledge──▶  Cardano contract  ──part 1──▶  Creator
-                     (holds every pledge)  part 2 ...
-                            ▲
-                 reviewer approves each part
-        rejected, or not reviewed by its date ──▶ unpaid share goes back
+```mermaid
+flowchart LR
+  B["Backers"] -- "pledge ADA or USDM" --> C[("Tranche contract<br/>holds every pledge")]
+  R{{"Reviewer, named at launch"}} -- "approves each milestone" --> C
+  C -- "milestone 1, 2, …<br/>streamed" --> K["Creator"]
+  C -. "rejected or reviewed late:<br/>unpaid share goes back" .-> B
 ```
 
 1. **Launch.** The creator sets a goal, a deadline, the milestones with their share of the money, and the reviewer: one person or an M-of-N committee. None of this can change later.
@@ -239,24 +239,34 @@ npx tsx src/cli.ts committee-sign vote-<…>.json                              #
 
 ### Architecture
 
-```
- ┌──────────────────────────── browser ─────────────────────────────┐
- │  Next.js pages, rendered on the server from chain data           │
- │  CIP-30 wallet ──────────────── Tranche transaction builders     │
- └───────────────┬──────────────────────────────────────────────────┘
-                 │ POST /api/chain: a fixed list of read, evaluate and submit calls
- ┌───────────────▼───────────────┐      ┌───────────────────────────┐
- │ Next.js server (Vercel)       │◀─────│ Vercel Cron, every 2 min: │
- │ the provider key lives here   │      │ /api/keeper (optional)    │
- └───────────────┬───────────────┘      └───────────────────────────┘
-                 │ Demeter, Koios or Blockfrost
- ┌───────────────▼──────────────────────────────────────────────────┐
- │ Cardano (preprod, and mainnet)                                   │
- │  Tranche multivalidator ── reads ──▶ Settings (contracts-library)│
- │     │ approve: each payout goes to                               │
- │     └────────────▶ Linear vesting (contracts-library)            │
- │  Reviewer: one key, a script, or a smart wallet (M of N)         │
- └──────────────────────────────────────────────────────────────────┘
+```mermaid
+flowchart LR
+  subgraph browser["Browser"]
+    direction TB
+    pages["Next.js pages,<br/>rendered from chain data"]
+    wallet["CIP-30 wallet +<br/>Tranche tx builders"]
+  end
+  subgraph server["Next.js server · Vercel"]
+    direction TB
+    proxy["/api/chain<br/>allowlisted calls,<br/>provider key stays here"]
+    keeper["/api/keeper<br/>cron every 2 min"]
+  end
+  provider[("Demeter · Koios<br/>· Blockfrost")]
+  subgraph chain["Cardano · preprod and mainnet"]
+    direction TB
+    reviewer["Reviewer<br/>a key, a script<br/>or an M of N wallet"]
+    tranche["Tranche<br/>multivalidator"]
+    settings["Settings<br/>contracts-library"]
+    vesting["Linear vesting<br/>contracts-library"]
+    reviewer -- "approve / reject" --> tranche
+    tranche -- "reads" --> settings
+    tranche -- "pays out into" --> vesting
+  end
+  pages --> proxy
+  wallet --> proxy
+  keeper --> provider
+  proxy --> provider
+  provider --> tranche
 ```
 
 - **No backend and no database.** Money terms and state live in the campaign's datum. Text (title, summary, milestone names, reviewer notes) is transaction metadata under label 8754, split into 64-byte pieces and cleaned of control and bidirectional characters when read (`off-chain/src/metadata.ts`).
@@ -282,19 +292,18 @@ Every step spends exactly one project UTxO and recreates it with an exact value 
 
 ### The steps
 
-```
-            Launch
-              │
-              ▼
-        Fundraising ──Batch──▶ Fundraising
-         │       │
- Finalize│       │ CreatorCancel, or Finalize with the goal missed
- goal met│       ▼
-         │     Failed ──Refund──▶ Failed ──(no shares left)──▶ Close
-         ▼       ▲
-     Active{0} ──Approve──▶ Active{1} … ──Approve (last)──▶ Completed ──▶ Close
-         │                     │
-         └──────Reject─────────┴──▶ Failed
+```mermaid
+stateDiagram-v2
+  [*] --> Fundraising: Launch
+  Fundraising --> Fundraising: Batch
+  Fundraising --> Active: Finalize, goal met
+  Fundraising --> Failed: Finalize with goal missed, or CreatorCancel
+  Active --> Active: Approve a milestone
+  Active --> Completed: Approve the last milestone
+  Active --> Failed: Reject, or review date passed
+  Failed --> Failed: Refund
+  Failed --> [*]: Close, once no shares are left
+  Completed --> [*]: Close
 ```
 
 | Step | Who may send it | Main rule |
