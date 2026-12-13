@@ -1,12 +1,11 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 
-import { DEMO_VIDEO_EMBED, DEMO_VIDEO_URL } from "@/lib/config";
+import { DEMO_VIDEO_POSTER, DEMO_VIDEO_URL } from "@/lib/config";
 
 /**
- * "Watch demo" in the header: plays the walkthrough in a dialog on this page. The Vimeo player is only loaded
- * once the dialog opens, with Vimeo's do-not-track flag so it sets no cookies, and it is removed on close so
- * the video stops.
+ * "Watch demo" in the header: plays the walkthrough in a dialog on this page. The video is served from this site,
+ * so nothing third-party loads; it is only fetched once the dialog opens, and it is removed on close so it stops.
  */
 export function DemoVideo() {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -38,7 +37,7 @@ export function DemoVideo() {
       >
         <div className="demo-head">
           <h2 id="demo-title">Back a project, then launch one</h2>
-          <p className="small">Two minutes with a real Lace wallet on Cardano preprod. Test ADA only.</p>
+          <p className="small">Two and a half minutes: a real Lace wallet on preprod, then a project raised in dollars and the mainnet copy.</p>
           <button type="button" className="demo-close" aria-label="Close the video" onClick={() => setOpen(false)}>
             <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
               <path d="M4 4l10 10M14 4L4 14" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
@@ -47,19 +46,14 @@ export function DemoVideo() {
         </div>
         <div className="demo-frame">
           {open && (
-            <iframe
-              src={DEMO_VIDEO_EMBED}
-              title="Tranche walkthrough: back a project, then launch one"
-              allow="autoplay; fullscreen; picture-in-picture"
-              allowFullScreen
-              referrerPolicy="strict-origin-when-cross-origin"
-            />
+            <video src={DEMO_VIDEO_URL} poster={DEMO_VIDEO_POSTER} controls autoPlay playsInline preload="auto"
+              aria-label="Tranche walkthrough: back a project, launch one, then dollars and mainnet" />
           )}
         </div>
         <p className="small demo-foot">
-          Captions are in the player.{" "}
+          Captions are part of the video.{" "}
           <a href={DEMO_VIDEO_URL} target="_blank" rel="noopener noreferrer">
-            Open on Vimeo
+            Open the video file
           </a>
         </p>
       </dialog>

@@ -100,7 +100,7 @@ a.net-chip:hover { opacity: 1; }
 .demo-close { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 10px; background: rgba(236,236,226,.1); color: inherit; cursor: pointer; }
 .demo-close:hover { background: rgba(236,236,226,.18); }
 .demo-frame { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #150F0A; }
-.demo-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.demo-frame video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #150F0A; }
 .demo-foot { margin: 12px 4px 0; opacity: .72; }
 .demo-foot a { text-decoration: underline; text-underline-offset: 3px; }
 

@@ -18,11 +18,10 @@ export type PublicConfig = {
 
 export const REPO_URL = "https://github.com/duongnq2798/tranche";
 
-/** A two-minute walkthrough with a real Lace wallet on preprod: back a project, then launch one. */
-export const DEMO_VIDEO_URL = "https://vimeo.com/1254789017";
-/** The same video in Vimeo's player; dnt=1 tells Vimeo to set no cookies and track nothing. */
-export const DEMO_VIDEO_EMBED =
-  "https://player.vimeo.com/video/1254789017?h=47403dec34&dnt=1&autoplay=1&title=0&byline=0&portrait=0";
+/** The walkthrough (2 min 30 s): a real Lace wallet backs and launches a project on preprod, then a project raised in dollars and the mainnet copy. */
+export const DEMO_VIDEO_URL = "/media/tranche-walkthrough.mp4";
+/** A still from the video, shown until it plays. */
+export const DEMO_VIDEO_POSTER = "/media/tranche-walkthrough.jpg";
 
 /**
  * The same app on each network. The header links from one to the other; set

@@ -34,7 +34,7 @@ The problem, how Tranche works, and three things that really happened on preprod
 
 ## See it with a real wallet
 
-**[Watch the walkthrough on Vimeo](https://vimeo.com/1254789017)** (1 min 58 s, voice and captions). A Lace wallet on preprod backs a project with 10 test ADA, the keeper adds the pledge to the project two minutes later, and the same wallet then launches a project of its own. The **Watch demo** button on the live app plays the same video.
+**[Watch the walkthrough](https://tranche-bay.vercel.app/media/tranche-walkthrough.mp4)** (2 min 30 s, voice and captions). A Lace wallet on preprod backs a project with 10 test ADA, the keeper adds the pledge to the project two minutes later, and the same wallet then launches a project of its own. The last part shows a project raised in tUSDM and paid out in dollars, and the switch to the mainnet copy, where the page says before you sign that the money is real. The **Watch demo** button on both sites plays the same video; the file is `frontend/public/media/tranche-walkthrough.mp4`.
 
 Recording it turned up one bug the scripted tests had missed: My pledges counted 25 ADA instead of 15 while the wallet still listed a coin the chain had already spent. It was fixed in [`d4efdb7`](https://github.com/duongnq2798/tranche/commit/d4efdb7) with a test, and the run is written up in [docs/TESTING_REPORT.md](docs/TESTING_REPORT.md#on-preprod-from-a-browser-wallet).
 
