@@ -244,7 +244,7 @@ npx tsx src/cli.ts committee-sign vote-<…>.json                              #
 | `devnet/` | The local Yaci devnet used by the end-to-end test. |
 | `spec/` | The protocol specification: every rule the validator enforces. |
 | `docs/` | Design, security review, testing report, self-assessment and business model. |
-| `pitch/` | The pitch deck. |
+| `pitch/` | The business pitch and the product deck, as PDF. |
 
 Tranche uses three contracts from IOG's [contracts-library](https://github.com/input-output-hk/contracts-library):
 
@@ -262,11 +262,11 @@ The project was scaffolded with [cardano-init](https://github.com/input-output-h
 - [Testing report](docs/TESTING_REPORT.md): every test layer, and every preprod transaction with its size and cost.
 - [Notes on the dev stack](docs/DEVX_NOTES.md): what worked and what got in the way building on cardano-init, ContractsLibrary, Aiken, MeshJS and Yaci, with suggested fixes.
 - [Self-assessment](docs/SELF_ASSESSMENT.md): where the project stands, including its gaps.
-- [Business model](docs/BUSINESS.md) and the [pitch deck (PDF)](pitch/Tranche-pitch.pdf).
+- [Business model](docs/BUSINESS.md) and the [business pitch (PDF)](pitch/Tranche-business-pitch.pdf): who pays, how Tranche earns, and why now. The earlier [product deck (PDF)](pitch/Tranche-pitch.pdf) walks through the product.
 
 ## Status
 
-Tranche runs on preprod with test ADA. The contract has 109 tests (5 of them property tests on random inputs) and an internal security review, but no external audit yet, and contracts-library 0.2.0 is itself pre-release. It is not ready to hold real money. An audit comes before mainnet.
+Tranche runs on preprod with test ADA and tUSDM, and the same contract has been on mainnet since 13 December 2026. The contract has 109 tests (5 of them property tests on random inputs) and an internal security review, but no external audit yet, and contracts-library 0.2.0 is itself pre-release. The mainnet app says so at the pledge and launch steps, before anyone signs. An external audit, a multisig for the protocol admin key and per-project caps come before Tranche is offered to outside creators or larger amounts ([what is left](docs/SECURITY_REVIEW.md#before-mainnet-is-opened-up)).
 
 ## Credits
 

@@ -32,6 +32,7 @@ How the project stands against the five published criteria, with the gaps we kno
 
 **Done**
 - Validators are deployed on preprod. The README lists the script hashes, policy ids and addresses.
+- The same contract was deployed on mainnet on 13 December 2026, with ADA and USDM, and the web app has a mainnet copy at https://tranche-mainnet.vercel.app. Its hashes and addresses are in the README and in `off-chain/deployments/mainnet.json`.
 - A full lifecycle ran on preprod with four separate wallets: launch, pledge, cancel, batch, finalize, approve, claim, reject and refund. Every transaction hash is listed in [TESTING_REPORT.md](TESTING_REPORT.md).
 - The web app is live at https://tranche-bay.vercel.app. It covers explore, project page, pledge, cancel, batch, review (approve or reject with a note), refund, claim, close and a launch wizard. It runs locally with `just frontend`, using a key from `frontend/.env.example`.
 - The web app's wallet path ran on preprod twice. First through its own chain proxy with a mnemonic wallet (pledge, cancel, one batch of 8 orders), which found a proxy bug that would have stopped every browser transaction; it is fixed and has a test. Then by a person with Lace in Chrome: pledges, the keeper adding them to the project, and a project launch ([TESTING_REPORT.md](TESTING_REPORT.md#on-preprod-from-a-browser-wallet), and the [walkthrough video](https://tranche-bay.vercel.app/media/tranche-walkthrough.mp4)). That run found a balance bug (25 ADA shown instead of 15); it is fixed and has a test.
@@ -49,8 +50,8 @@ How the project stands against the five published criteria, with the gaps we kno
 - The fee is capped at 5% by the validator itself.
 
 **Gaps**
-- No external audit, and contracts-library v0.2.0 is itself pre-release and unaudited. Not for real funds yet.
-- The protocol admin key on preprod is a single key; it should be a multisig before mainnet.
+- No external audit, and contracts-library v0.2.0 is itself pre-release and unaudited. The mainnet app says so at the pledge and launch steps; an audit comes before Tranche is offered to outside creators.
+- The protocol admin key is a single key on preprod and on mainnet; it should move to a multisig before mainnet is opened up.
 
 ## 5. Use of cardano-init and contracts-library
 

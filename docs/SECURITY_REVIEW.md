@@ -92,13 +92,16 @@ These are part of the design and stated in the spec:
 - **A creator can name themselves reviewer.** That campaign only protects against a missed goal. The CLI warns, and the app says so on the project page.
 - **Released money is the creator's.** There is no claw-back of a tranche once approved.
 - **Refunds are serialized,** one per block per campaign.
-- **The chain proxy has no rate limit.** Anyone can use `/api/chain` within its list of allowed calls, which spends the site's provider quota. A per-visitor limit needs a shared store and comes before mainnet; the provider's own limits apply meanwhile.
+- **The chain proxy has no rate limit.** Anyone can use `/api/chain` within its list of allowed calls, which spends the site's provider quota. A per-visitor limit needs a shared store; it is not in place on preprod or mainnet yet, and the provider's own limits apply meanwhile.
 - **A stranded reserve.** If a share holder never refunds, a failed campaign cannot be closed, and its 5 ADA reserve stays.
 - **The protocol admin** can pause new launches and batches, and set the fee for new campaigns, up to 5%, after a 1-hour delay. The admin cannot touch money already in a campaign.
 
-## Before mainnet
+## Before mainnet is opened up
+
+The contract was deployed on mainnet on 13 December 2026, before these steps. The mainnet app says at the pledge and launch steps that the money is real and the contracts are not audited. These steps come before Tranche is offered to outside creators or larger amounts:
 
 1. An external audit of the validator and of its use of contracts-library.
 2. Wait for an audited contracts-library release and re-pin both the Aiken and npm packages to it.
-3. Put the protocol admin key behind a multisig (the library smart wallet can hold the Settings authorization).
-4. Run a public bug bounty on preprod with real reviewers.
+3. Put the protocol admin key behind a multisig (the library smart wallet can hold the Settings authorization). On preprod and on mainnet it is a single key today.
+4. Add a per-visitor rate limit to `/api/chain`, and a per-campaign cap on how much a project can raise.
+5. Run a public bug bounty on preprod with real reviewers.

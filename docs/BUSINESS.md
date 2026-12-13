@@ -55,7 +55,7 @@ These are illustrations of the mechanism, not forecasts.
 - **No servers holding money, no database.** Campaign data is the chain; campaign text is transaction metadata.
 - **Hosting the web app:** a static-plus-serverless deployment (Vercel today) and a chain data provider (Blockfrost, Demeter or Koios).
 - **The keeper's fees:** it pays the network fee for each batch, finalization and overdue rejection, about 0.35–0.45 ADA each. A busy project needs a batch per few minutes of new pledges, not one per pledge.
-- **The large cost is security:** an external audit before mainnet, and audits of each contract change.
+- **The large cost is security:** an external audit before Tranche is offered to outside creators on mainnet, and audits of each contract change.
 
 ## Go to market
 
@@ -67,13 +67,13 @@ These are illustrations of the mechanism, not forecasts.
 
 | When | What |
 |---|---|
-| Hackathon (Dec 2026) | Contract, library, web app live on preprod; full lifecycle run on preprod; review committees; the keeper running on a schedule |
+| Hackathon (Dec 2026) | Contract, library, web app live on preprod; full lifecycle run on preprod; review committees; the keeper running on a schedule; the same contract deployed on mainnet on 13 December, raising in ADA or USDM |
 | Q1 2027 | External audit; 5 pilot campaigns on preprod with real reviewers; committee signing in the browser |
-| Q2 2027 | Mainnet launch with a low per-campaign cap; first grant-programme partner |
+| Q2 2027 | Mainnet opened to outside creators after the audit, with a low per-campaign cap; first grant-programme partner |
 | H2 2027 | Reviewer marketplace; white-label Settings for programmes |
 
 ## Risks
 
 - **Reviewer quality is the product.** A bad reviewer approves bad work. Mitigation: a public decision record, committees (M-of-N), and showing clearly when a creator reviews themselves.
-- **Smart-contract risk.** Mitigated by the audit before mainnet and caps per campaign at launch. See [SECURITY_REVIEW.md](SECURITY_REVIEW.md).
-- **Regulation.** Pledges are designed as donations with a refund right, not investments: a share token only claims back unreleased money and carries no profit share. How each market treats this still needs legal advice before mainnet.
+- **Smart-contract risk.** The mainnet contract is not audited yet, and the app says so before anyone signs. Mitigated by an external audit before mainnet is opened to outside creators, and caps per campaign when it is. See [SECURITY_REVIEW.md](SECURITY_REVIEW.md).
+- **Regulation.** Pledges are designed as donations with a refund right, not investments: a share token only claims back unreleased money and carries no profit share. How each market treats this still needs legal advice before mainnet is opened to outside creators.
