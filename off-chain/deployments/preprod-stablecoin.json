@@ -1,0 +1,51 @@
+{
+  "network": "preprod",
+  "currency": "e675b46e4d2242c991a8932a99db3044e80515ae14b4c4ccf6b3f4c90014df10745553444d",
+  "txs": {
+    "fund": "7796fa5f588d7889c5e9a7f1cabdd436d68946b374c2bded86656a19a4434d15",
+    "launchD": "97ee1a493b116923746120b2ef73221ac51c932d2894eb7400d6849c399394e7",
+    "launchE": "26fe2c431c216da3c0ffccde57dba526adeae26e961a20ac1ff17909038dffd0",
+    "pledgeD_alice_60": "97952a2e104e946b6763b2088e2646475a23f18f5c0294bc359de229a9ebda23",
+    "pledgeD_bob_50": "53219ac528aba10d6e75d4a0733316be15803f2347e0a7b390736c2e44ac94fe",
+    "pledgeE_alice_30": "d00d0e7c1ff39cb4fcfa7b42cae62c32d2f3f113055ccef289d4af58a20c6778",
+    "pledgeE_bob_70": "36a46cf2c24d4475c4061850562fdd7f22fc39dd1aa4595778d0ba0a2e541235",
+    "batchD": "07b37c33c673aae55e6c974692c37748e08a0be1bbfed3256ec3f358403ae8e7",
+    "batchE": "14253a7a6c933056067af2401f173c4e36ea54930f103b3be573520c233ed98b",
+    "finalizeD": "8e04fdadf5b886156883fabc386aee8046e706748bf8f433594df5327688dab8",
+    "finalizeE": "34de68bb575238e22e47b48eec752da94f0b03c618fc829a9f0ed718b0a492ef",
+    "approveD_m1": "c5bccac048f7b64426e0e0cfda046e28968d9a5453cf878be4efa3f7f1577f60",
+    "approveE_m1": "07db286eb4b65981d879aebfce52c85682e5bd0c48d65b1c76f276be92ab3094",
+    "claimD_m1": "740fd697cf7e13721439e1f371cbb7105df2309ac22d421e767f9f0e009d39c9",
+    "approveD_m2": "1cda3aa2c751afdfe33b99db5bf11e4041fe26a13b61b2c280d5ec7ebb3d12ed",
+    "rejectE_m2": "a82b07c79d8899f695998d62105916ebcb47b57e9c12681cc5bd3dbe2e0aa08f",
+    "refundE_alice": "9af259441d497e9780dc34f40b879451331e88e6a076f9385551a5b9ba180a7d",
+    "refundE_bob": "15559cd62219fbbdfb5f9bed4d25456a1b6cbcb413338a6bd2a8aafcf5342d6f"
+  },
+  "actors": {
+    "creator": "addr_test1qp98e79g6xxz5flzyejqggw8uww7xawaqf73qvddwa6xg9plmufn7ka57v0w0d2gqfcn6waks9z9udpcu6s8f622dmtqlf4v0x",
+    "reviewer": "addr_test1qpfhwrkayvn5z7rhjv6a69g2a854v5jtplxsmjtflgw978tlm29nsv5xy6gdqguayq3n2upz9n9gyp0ayt4s87cguhhssnczrz",
+    "alice": "addr_test1qze0af3kne2tnsd4h9mqf87mz7dgp57a4se6pp9j5xu8h8unrwwdvtlaa5hhehezc0qmmtjwny8y48aldv8c8qqgq0gq8e24ue",
+    "bob": "addr_test1qrzwmmfvztzen7lx6tmmp3x6a397klcrpwduvacpv5hdx0p4exy22tcgu73av6tfdqqprj4qdhgmffrrm0yxv80jfqaqqcwn2r"
+  },
+  "campaigns": {
+    "D": "7796fa5f588d7889c5e9a7f1cabdd436d68946b374c2bded86650003",
+    "E": "97ee1a493b116923746120b2ef73221ac51c932d2894eb7400d60001"
+  },
+  "deadline": 1797124643000,
+  "claimD_m1_tokens": "43560000",
+  "refundE_alice_tokens": "18000000",
+  "refundE_bob_tokens": "42000000",
+  "final": {
+    "D": {
+      "status": "completed",
+      "released": "110000000",
+      "pool": "0"
+    },
+    "E": {
+      "status": "failed",
+      "released": "40000000",
+      "pool": "0",
+      "shares": "0"
+    }
+  }
+}

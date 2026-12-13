@@ -48,7 +48,7 @@ Tranche puts the rules in the contract instead:
 
 ### Raise in dollars, release by milestone
 
-A creator picks the project's currency at launch: ADA, or a native token such as a dollar stablecoin. Pledges, payouts, the fee and refunds all move in that currency, so a goal of 2,000 dollars is still 2,000 dollars when ADA's price moves, and a backer who takes money back gets dollars back. On preprod the app offers tUSDM, Moneta's test USDM. The contract does not name any token: it holds whichever one the campaign chose, and every check counts that token and never confuses it with the ADA that outputs need in order to exist ([the rules](spec/tranche.md#invariants), 12 contract tests, and a devnet campaign run end to end in a test dollar).
+A creator picks the project's currency at launch: ADA, or a native token such as a dollar stablecoin. Pledges, payouts, the fee and refunds all move in that currency, so a goal of 2,000 dollars is still 2,000 dollars when ADA's price moves, and a backer who takes money back gets dollars back. On preprod the app offers tUSDM, Moneta's test USDM. The contract does not name any token: it holds whichever one the campaign chose, and every check counts that token and never confuses it with the ADA that outputs need in order to exist ([the rules](spec/tranche.md#invariants), 12 contract tests, a devnet campaign run end to end in a test dollar, and [two projects on preprod in tUSDM](docs/TESTING_REPORT.md#on-preprod-raised-in-a-stablecoin), one paid out and one refunded).
 
 ### Why now
 
@@ -120,6 +120,15 @@ Every value can be checked on [preprod Cardanoscan](https://preprod.cardanoscan.
 | Linear vesting script address (released tranches stream from here) | [`addr_test1wq3dukum8kmu960hemu584wg5mnxwxf3zsege9nkya4ghvg0mmkaq`](https://preprod.cardanoscan.io/address/addr_test1wq3dukum8kmu960hemu584wg5mnxwxf3zsege9nkya4ghvg0mmkaq) |
 
 Protocol parameters: not paused, 1% fee on each approved payout, minimum pledge 5 ADA, at most 10 milestones per project.
+
+Projects on this version, raised in tUSDM (Moneta's test USDM):
+
+| Project | What happened |
+|---|---|
+| [Raised in dollars, delivered](https://tranche-bay.vercel.app/p/7796fa5f588d7889c5e9a7f1cabdd436d68946b374c2bded86650003) | Two backers, 110 tUSDM. Both milestones approved; the creator was paid in tUSDM, less the 1% fee, also in tUSDM. |
+| [Raised in dollars, stopped halfway](https://tranche-bay.vercel.app/p/97ee1a493b116923746120b2ef73221ac51c932d2894eb7400d60001) | First milestone paid, second rejected. The backers took back the other 60 tUSDM, 18 and 42, in proportion to their pledges. |
+
+The [explore page](https://tranche-bay.vercel.app/explore) also lists nine example projects launched by the team, two of them raising in tUSDM.
 
 The first version of the contract (policy `b14f8cea422e244d0ca58e0c9465993047bfc3fcda055d908b918d72`, before projects could choose their currency) ran four projects under the same Settings instance. Their transactions stay on chain, and their reviewers' records still count on the site:
 
